@@ -14,6 +14,9 @@ const ICONES = {
 const COCHE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
 const POUBELLE = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#d6456f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 const DESSIN_CADEAU = '<svg viewBox="0 0 140 120"><ellipse cx="70" cy="110" rx="48" ry="7" fill="#d6456f22"/><rect x="30" y="50" width="80" height="56" rx="8" fill="var(--carte)" stroke="#f3c9d4" stroke-width="3"/><rect x="24" y="38" width="92" height="16" rx="5" fill="var(--haut)" stroke="#f3c9d4" stroke-width="3"/><path d="M70 38v68" stroke="#d6456f" stroke-width="6"/><path d="M70 38c-6-16-26-16-24-5s18 5 24 5c6 0 22 6 24-5s-18-11-24 5" fill="none" stroke="#d6456f" stroke-width="4"/><text x="104" y="30" font-size="18" fill="#ff8a65">♥</text></svg>';
+// Icônes proposées pour les restos : des plats, puis des drapeaux de cuisines.
+const ICONES_RESTOS = [..."🍕🍝🍣🍱🍙🍜🍛🥟🥡🍤🌮🌯🫔🍔🍟🌭🥙🧆🥗🥘🍲🫕🥩🍗🍖🦞🦪🐟🥐🥞🧇🍳🥯🧀🥖🍰🧁🍦🍩🍫☕🧋🍷🍺🍸🥂🌱"]
+  .concat(["🇫🇷", "🇮🇹", "🇯🇵", "🇨🇳", "🇰🇷", "🇻🇳", "🇹🇭", "🇮🇳", "🇱🇧", "🇹🇷", "🇬🇷", "🇪🇸", "🇵🇹", "🇲🇽", "🇺🇸", "🇧🇷", "🇵🇪", "🇲🇦", "🇩🇿", "🇹🇳", "🇪🇹", "🇸🇳", "🇬🇧", "🇩🇪", "🇧🇪", "🇮🇱", "🇮🇷", "🇺🇦"]);
 const sol = '<ellipse cx="70" cy="110" rx="48" ry="7" fill="#d6456f22"/>';
 const DESSINS = {
   notes: `<svg viewBox="0 0 140 120">${sol}<rect x="34" y="18" width="72" height="84" rx="10" fill="var(--postit2)" stroke="#f5c96b" stroke-width="3" transform="rotate(-6 70 60)"/><path d="M50 46h40M50 60h40M50 74h24" stroke="#e0b44f" stroke-width="4" stroke-linecap="round" transform="rotate(-6 70 60)"/><text x="104" y="26" font-size="20" fill="#ff8a65">♥</text></svg>`,
@@ -186,6 +189,8 @@ function carteSansBadge(col, item, index) {
   const c = el("div", { className: "carte notee" + (enAttente ? " a-voir" : ""), role: "button", tabIndex: 0, onclick: ouvrir },
     item.poster
       ? el("img", { className: "vignette", src: item.poster, alt: "", loading: "lazy" })
+      : item.emoji
+      ? el("span", { className: "vignette icone-resto", textContent: item.emoji })
       : el("span", { className: "vignette", textContent: item.titre.charAt(0).toUpperCase(), style: `background:linear-gradient(160deg,${c1},${c2})` }),
     el("h2", { textContent: item.titre }),
     badge || el("span"),
@@ -487,6 +492,16 @@ function ouvrirFiche(col, item) {
     }
   }
 
+  // Restos : une icône (plat, pays ou n'importe quel emoji). Vide = l'initiale du nom.
+  let blocIcone = null;
+  if (col === "restos") {
+    const { saisie, rangee } = cadeaux.choixEmoji(ICONES_RESTOS, item?.emoji || "", true);
+    saisie.placeholder = (item?.titre || "?").charAt(0).toUpperCase();
+    saisies.emoji = saisie;
+    blocIcone = el("div", { className: "groupe" }, "Icône", el("div", { className: "tete-emoji" }, saisie,
+      el("span", { className: "sous", textContent: "Un plat ou un pays ci-dessous, ou ＋ pour n'importe quel emoji. Sans icône, l'initiale du nom s'affiche." })), rangee);
+  }
+
   // Restos : choix des tags + création d'un nouveau tag.
   let mesTags = [...(item?.tags || [])], blocTags = null;
   if (col === "restos") {
@@ -512,6 +527,7 @@ function ouvrirFiche(col, item) {
   // Fiche existante : on ne met pas le curseur dans un champ, pour ne pas ouvrir le clavier.
   const entete = el("h3", { textContent: item ? item.titre : r.nouveau, tabIndex: -1, autofocus: !!item });
   const contenu = [entete, ...champs];
+  if (blocIcone) contenu.push(blocIcone);
   if (blocTags) contenu.push(blocTags);
   if (blocVu) contenu.push(blocVu);
   if (blocNote) contenu.push(blocNote);

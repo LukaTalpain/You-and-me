@@ -129,13 +129,13 @@ export function ajouter() { const p = personneOuverte(); p ? ficheIdee(null, p) 
 export function modifierPersonne() { const p = personneOuverte(); if (p) fichePersonne(p); }
 
 // Rangée d'emojis + une case où taper n'importe quel emoji.
-function choixEmoji(liste, valeur) {
+export function choixEmoji(liste, valeur, grille = false) {
   const { el } = c;
   // La grande case : on peut y taper n'importe quel emoji avec le clavier.
   const saisie = el("input", { className: "emoji-saisie", value: valeur, ariaLabel: "Emoji : touche pour taper le tien",
     autocomplete: "off", autocorrect: "off", spellcheck: false, enterKeyHint: "done" });
   const aide = el("p", { className: "aide-emoji", hidden: true, textContent: "Tape un emoji avec la touche 😀 (ou 🌐) en bas du clavier." });
-  const rangee = el("div", { className: "emojis" });
+  const rangee = el("div", { className: "emojis" + (grille ? " grille-emojis" : "") });
   // On ne garde que le dernier emoji tapé (sinon ils s'ajoutent les uns aux autres).
   const dernier = (t) => {
     const morceaux = typeof Intl.Segmenter === "function"
@@ -155,7 +155,7 @@ function choixEmoji(liste, valeur) {
       el("button", { type: "button", textContent: e, className: e === v ? "on" : "", onclick: () => { saisie.value = e; aide.hidden = true; dessiner(); } })));
   };
   saisie.onfocus = () => { saisie.select(); aide.hidden = false; };
-  saisie.onblur = () => { aide.hidden = true; if (!saisie.value.trim()) { saisie.value = valeur || liste[0]; dessiner(); } };
+  saisie.onblur = () => { aide.hidden = true; if (!saisie.value.trim()) { saisie.value = valeur; dessiner(); } };
   saisie.oninput = () => { saisie.value = dernier(saisie.value); dessiner(); };
   saisie.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); saisie.blur(); } };
   dessiner();
