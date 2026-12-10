@@ -1,9 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Remplace par VOS deux UID (console Firebase > Authentication > Users).
+    // Les deux UID autorisés : Luka, puis Chloé (console Firebase > Authentication > Users).
     function membre() {
-      return request.auth != null && request.auth.uid in ['UID_TOI', 'UID_COPINE'];
+      return request.auth != null && request.auth.uid in ['iUb4Da88rAO9znUjqi3dO685ccA3', 'qJDHFslv5EVfLN0axu5yEgkg0gg2'];
     }
     // Chacun ne peut toucher qu'à SA note.
     function maNoteSeulement(avant) {
