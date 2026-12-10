@@ -147,6 +147,10 @@ select { -webkit-appearance: none; appearance: none; }
 .choix.rose button.eteinte { color: var(--vide-etoile); }
 .carte.notee { cursor: pointer; }
 
+/* Carnet : interrupteur Notes / À faire */
+.filtres.deux.carnet { max-width: 608px; width: calc(100% - 32px); margin: 4px auto 10px; }
+.filtres button .point { position: static; display: inline-block; width: 8px; height: 8px; border: 0; margin-left: -2px; }
+
 /* Restos : tags */
 .rangee-tags { max-width: 640px; margin: 8px auto 0; padding: 0 16px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .rangee-tags::-webkit-scrollbar { display: none; }
