@@ -131,13 +131,35 @@ export function modifierPersonne() { const p = personneOuverte(); if (p) fichePe
 // Rangée d'emojis + une case où taper n'importe quel emoji.
 function choixEmoji(liste, valeur) {
   const { el } = c;
-  const saisie = el("input", { className: "emoji-saisie", value: valeur, maxLength: 8, ariaLabel: "Emoji (tape le tien)" });
+  // La grande case : on peut y taper n'importe quel emoji avec le clavier.
+  const saisie = el("input", { className: "emoji-saisie", value: valeur, ariaLabel: "Emoji : touche pour taper le tien",
+    autocomplete: "off", autocorrect: "off", spellcheck: false, enterKeyHint: "done" });
+  const aide = el("p", { className: "aide-emoji", hidden: true, textContent: "Tape un emoji avec la touche 😀 (ou 🌐) en bas du clavier." });
   const rangee = el("div", { className: "emojis" });
-  const dessiner = () => rangee.replaceChildren(...liste.map((e) =>
-    el("button", { type: "button", textContent: e, className: e === saisie.value ? "on" : "", onclick: () => { saisie.value = e; dessiner(); } })));
-  saisie.oninput = dessiner;
+  // On ne garde que le dernier emoji tapé (sinon ils s'ajoutent les uns aux autres).
+  const dernier = (t) => {
+    const morceaux = typeof Intl.Segmenter === "function"
+      ? [...new Intl.Segmenter("fr", { granularity: "grapheme" }).segment(t)].map((x) => x.segment) : Array.from(t);
+    return (morceaux.filter((x) => x.trim()).pop() || "");
+  };
+  const dessiner = () => {
+    const v = saisie.value;
+    const tous = v && !liste.includes(v) ? [v, ...liste] : liste;   // l'emoji perso apparaît en premier
+    const plus = el("button", { type: "button", className: "plus-emoji", ariaLabel: "Choisir un autre emoji", textContent: "＋", onclick: () => {
+      aide.hidden = false;
+      saisie.focus();
+      saisie.select();
+    } });
+    // Le ＋ en premier : la rangée défile sur le côté, il reste toujours visible.
+    rangee.replaceChildren(plus, ...tous.map((e) =>
+      el("button", { type: "button", textContent: e, className: e === v ? "on" : "", onclick: () => { saisie.value = e; aide.hidden = true; dessiner(); } })));
+  };
+  saisie.onfocus = () => { saisie.select(); aide.hidden = false; };
+  saisie.onblur = () => { aide.hidden = true; if (!saisie.value.trim()) { saisie.value = valeur || liste[0]; dessiner(); } };
+  saisie.oninput = () => { saisie.value = dernier(saisie.value); dessiner(); };
+  saisie.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); saisie.blur(); } };
   dessiner();
-  return { saisie, rangee };
+  return { saisie, rangee: el("div", { className: "bloc-emojis" }, rangee, aide) };
 }
 
 function interrupteur(libelle, aide, coche) {
