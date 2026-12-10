@@ -1,0 +1,39 @@
+// Tout ce qui parle à Firebase est ici. app.js ne connaît que ces fonctions.
+import { firebaseConfig } from "./firebase-config.js";
+
+const V = "https://www.gstatic.com/firebasejs/13.5.0";
+const [{ initializeApp }, A, F] = await Promise.all([
+  import(`${V}/firebase-app.js`),
+  import(`${V}/firebase-auth.js`),
+  import(`${V}/firebase-firestore.js`),
+]);
+
+export const configuree = firebaseConfig.apiKey !== "A_REMPLACER";
+let auth, db;
+if (configuree) {
+  const app = initializeApp(firebaseConfig);
+  auth = A.getAuth(app);
+  // Cache local : l'app s'ouvre hors ligne et synchronise au retour du réseau.
+  db = F.initializeFirestore(app, {
+    localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }),
+  });
+}
+
+export const surConnexion = (cb) => A.onAuthStateChanged(auth, cb);
+export const connecter = (email, mdp) => A.signInWithEmailAndPassword(auth, email, mdp);
+export const deconnecter = () => A.signOut(auth);
+
+export const ecouter = (col, cb, erreur) =>
+  F.onSnapshot(F.collection(db, col), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), erreur);
+
+export const creer = (col, data) => F.addDoc(F.collection(db, col), data);
+export const supprimer = (col, id) => F.deleteDoc(F.doc(db, col, id));
+export const ecrireMembre = (uid, nom) => F.setDoc(F.doc(db, "membres", uid), { nom });
+
+// maNote : undefined = inchangée, 0 = retirée, 1 à 5 = nouvelle note.
+// On n'écrit que "ratings.<monUid>" : la note de l'autre n'est jamais écrasée.
+export function modifier(col, id, champs, uid, maNote) {
+  const maj = { ...champs };
+  if (maNote !== undefined) maj[`ratings.${uid}`] = maNote === 0 ? F.deleteField() : maNote;
+  return F.updateDoc(F.doc(db, col, id), maj);
+}

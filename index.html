@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c2416b">
+  <title>Nous Deux</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Nous Deux">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <p id="chargement">Chargement…</p>
+
+  <form id="connexion" hidden>
+    <h1>Nous Deux</h1>
+    <label>Email <input name="email" type="email" autocomplete="username" required></label>
+    <label>Mot de passe <input name="mdp" type="password" autocomplete="current-password" required></label>
+    <button class="principal">Se connecter</button>
+    <a class="lien-installer" href="installer.html">📲 Installer l'app sur ton téléphone</a>
+  </form>
+
+  <div id="app" hidden>
+    <header>
+      <h1 id="titre"></h1>
+      <button id="btn-profil" type="button"></button>
+    </header>
+    <main id="liste"></main>
+    <button id="ajouter" type="button" aria-label="Ajouter">+</button>
+    <nav id="onglets"></nav>
+  </div>
+
+  <dialog id="fiche"><form method="dialog" id="form-fiche"></form></dialog>
+  <div id="toast" role="status" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
