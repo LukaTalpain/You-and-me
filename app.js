@@ -41,6 +41,8 @@ let onglet = "notes";
 let donnees = {};        // { rubrique: [éléments] }
 let membres = {};        // { uid: prénom }
 let ecoutes = [];        // fonctions de désabonnement
+const CARNET = ["notes", "envies"];  // les deux rubriques de l'onglet « Carnet »
+let dernierCarnet = "notes";
 let tagChoisi = null;    // Restos : tag sélectionné au-dessus de la liste
 // Tous les tags déjà utilisés dans les restos, du plus courant au plus rare.
 function tousLesTags() {
@@ -213,18 +215,40 @@ function afficher(animer = false) {
   profil.textContent = initiale(moi.uid);
   profil.style.background = couleur(moi.uid);
   profil.ariaLabel = "Profil";
-  $("#onglets").replaceChildren(...Object.entries(RUBRIQUES).map(([cle, { nom }]) => {
-    const b = el("button", { type: "button", className: cle === onglet ? "actif" : "",
+  // Barre du bas : Notes et À faire partagent un seul onglet « Carnet ».
+  const dansCarnet = CARNET.includes(onglet);
+  if (dansCarnet) dernierCarnet = onglet;
+  $("#onglets").replaceChildren(...Object.entries(RUBRIQUES).filter(([cle]) => cle !== "envies").map(([cle, { nom }]) => {
+    const groupe = cle === "notes" ? CARNET : [cle];
+    const actif = groupe.includes(onglet);
+    const b = el("button", { type: "button", className: actif ? "actif" : "",
       onclick: () => {
-        if (cle === onglet) { if (cle === "cadeaux" && cadeaux.personneOuverte()) { cadeaux.fermerPersonne(); scrollTo(0, 0); afficher(true); } return; }
-        marquerVu(onglet); cadeaux.fermerPersonne(); onglet = cle; scrollTo(0, 0); afficher(true);
+        if (actif) { if (cle === "cadeaux" && cadeaux.personneOuverte()) { cadeaux.fermerPersonne(); scrollTo(0, 0); afficher(true); } return; }
+        marquerVu(onglet); cadeaux.fermerPersonne(); onglet = cle === "notes" ? dernierCarnet : cle; scrollTo(0, 0); afficher(true);
       } });
     b.innerHTML = ICONES[cle];
-    b.append(nom);
-    const listeNouv = cle === "cadeaux" ? [...(donnees.cadeaux || []), ...cadeaux.lesIdees()] : (donnees[cle] || []);
-    if (cle !== onglet && listeNouv.some((i) => estNouveau(cle, i))) b.append(el("i", { className: "point", ariaLabel: "nouveau" }));
+    b.append(cle === "notes" ? "Carnet" : nom);
+    const nouv = groupe.some((g) => g !== onglet && (g === "cadeaux" ? [...(donnees.cadeaux || []), ...cadeaux.lesIdees()] : (donnees[g] || [])).some((i) => estNouveau(g, i)));
+    if (!actif && nouv) b.append(el("i", { className: "point", ariaLabel: "nouveau" }));
     return b;
   }));
+
+  // Interrupteur Notes / À faire en haut du carnet.
+  const seg = $("#carnet");
+  seg.hidden = !dansCarnet;
+  if (dansCarnet) {
+    $("#titre").textContent = "Notre carnet";
+    seg.style.setProperty("--pos", CARNET.indexOf(onglet));
+    seg.replaceChildren(...CARNET.map((cle) => {
+      const nb = (donnees[cle] || []).filter((i) => !i.fait).length;
+      const b = el("button", { type: "button", className: cle === onglet ? "actif" : "",
+        onclick: () => { if (cle !== onglet) { marquerVu(onglet); onglet = cle; afficher(true); } } },
+        RUBRIQUES[cle].nom, el("span", { className: "compte", textContent: nb }));
+      if (cle !== onglet && (donnees[cle] || []).some((i) => estNouveau(cle, i))) b.append(el("i", { className: "point" }));
+      return b;
+    }));
+  }
+  $("#tags").hidden = true;
   if (r.special) {
     const p = cadeaux.personneOuverte();
     $("#titre").replaceChildren(p
