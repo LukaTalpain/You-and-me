@@ -135,6 +135,15 @@ nav button { position: relative; }
 .switch:checked::after { transform: translateX(20px); }
 select { -webkit-appearance: none; appearance: none; }
 
+/* Suggestions TMDB */
+img.vignette { object-fit: cover; background: var(--champ); }
+.suggestions { display: grid; gap: 4px; margin-top: 6px; background: var(--carte); border-radius: 16px; padding: 6px; box-shadow: 0 8px 24px #0002; }
+.suggestion { display: flex; align-items: center; gap: 10px; background: none; padding: 6px; border-radius: 12px; text-align: left; font-weight: 400; }
+.suggestion:active { background: var(--champ); }
+.suggestion img, .sans-affiche { width: 36px; height: 54px; border-radius: 7px; object-fit: cover; flex: none; background: var(--champ); display: grid; place-items: center; }
+.suggestion b { display: block; font-size: 15px; color: var(--texte); }
+.suggestion small { color: var(--doux); font-size: 12px; }
+
 /* Notes : post-it */
 .postit { display: grid; gap: 4px; }
 .par { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--doux); margin-top: 4px; }

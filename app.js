@@ -1,5 +1,6 @@
 import * as store from "./store.js";
 import * as cadeaux from "./cadeaux.js";
+import * as tmdb from "./tmdb.js";
 
 // Petits dessins (icônes des onglets et des rubriques vides). Ce sont des textes fixes, écrits ici.
 const ICONES = {
@@ -168,7 +169,9 @@ function carteSansBadge(col, item, index) {
     badge = el("span", { className: "badge", textContent: (Math.round(moyenne * 2) / 2).toLocaleString("fr-FR") + " ★" });
   }
   const c = el("button", { type: "button", className: "carte notee", onclick: ouvrir },
-    el("span", { className: "vignette", textContent: item.titre.charAt(0).toUpperCase(), style: `background:linear-gradient(160deg,${c1},${c2})` }),
+    item.poster
+      ? el("img", { className: "vignette", src: item.poster, alt: "", loading: "lazy" })
+      : el("span", { className: "vignette", textContent: item.titre.charAt(0).toUpperCase(), style: `background:linear-gradient(160deg,${c1},${c2})` }),
     el("h2", { textContent: item.titre }),
     badge || el("span"),
     el("div", { className: "sous", textContent: item.details || item.commentaire || "" }));
@@ -348,6 +351,41 @@ function ouvrirFiche(col, item) {
     return el("label", {}, libelle, s);
   });
 
+  // Films : suggestions TMDB pendant qu'on tape le titre.
+  let choixTmdb = null;
+  if (col === "films" && tmdb.actif) {
+    const titre = saisies.titre;
+    const liste = el("div", { className: "suggestions", hidden: true });
+    titre.autocomplete = "off";
+    titre.placeholder = "Tape un titre, je propose…";
+    titre.after(liste);
+    let minuteur = null, requete = null;
+    titre.addEventListener("input", () => {
+      choixTmdb = null;
+      clearTimeout(minuteur);
+      requete?.abort();
+      const texte = titre.value.trim();
+      if (texte.length < 2) { liste.hidden = true; return; }
+      minuteur = setTimeout(async () => {
+        requete = new AbortController();
+        try {
+          const resultats = await tmdb.chercher(texte, requete.signal);
+          liste.replaceChildren(...resultats.map((f) => el("button", { type: "button", className: "suggestion", onclick: () => {
+            choixTmdb = f;
+            titre.value = f.titre;
+            if (saisies.details && !saisies.details.value.trim()) saisies.details.value = [f.annee, f.genre].filter(Boolean).join(" · ");
+            liste.hidden = true;
+          } },
+            f.poster ? el("img", { src: f.poster, alt: "", loading: "lazy" }) : el("span", { className: "sans-affiche", textContent: "🎬" }),
+            el("span", {}, el("b", { textContent: f.titre }), el("small", { textContent: [f.annee, f.genre].filter(Boolean).join(" · ") })))));
+          liste.hidden = !resultats.length;
+        } catch (e) {
+          if (e.name !== "AbortError") liste.hidden = true;
+        }
+      }, 300);
+    });
+  }
+
   let blocNote = null;
   if (r.notes) {
     const choix = el("div", { className: "choix" });
@@ -377,6 +415,10 @@ function ouvrirFiche(col, item) {
   ouvrirFeuille(contenu, () => {
     const valeurs = Object.fromEntries(Object.entries(saisies).map(([k, s]) => [k, s.value.trim()]));
     if (!valeurs.titre) return toast("Il faut un titre.");
+    if (choixTmdb && choixTmdb.titre === valeurs.titre) {
+      const { tmdbId, tmdbType, poster, annee } = choixTmdb;
+      Object.assign(valeurs, { tmdbId, tmdbType, poster, annee });
+    }
     if (item) {
       // Seuls les champs modifiés sont envoyés, pour ne pas écraser ceux de l'autre.
       const changes = Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => v !== (item[k] || "")));
