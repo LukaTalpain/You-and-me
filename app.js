@@ -438,7 +438,7 @@ function ouvrirFiche(col, item) {
     const liste = el("div", { className: "suggestions", hidden: true });
     titre.autocomplete = "off";
     titre.placeholder = "Tape un titre, je propose…";
-    titre.parentElement.after(liste); // hors du <label>, sinon Safari détourne le toucher
+    champs.splice(champs.indexOf(titre.parentElement) + 1, 0, liste); // hors du <label>, sinon Safari détourne le toucher
     let minuteur = null, requete = null;
     titre.addEventListener("input", () => {
       choixTmdb = null;
