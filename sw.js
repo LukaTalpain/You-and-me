@@ -1,5 +1,5 @@
 // Garde l'app disponible hors ligne. Réseau d'abord, pour recevoir les mises à jour.
-const CACHE = "nous2-v5";
+const CACHE = "nous2-v6";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.0";
 const FICHIERS = ["./", "index.html", "style.css", "app.js", "store.js", "firebase-config.js",
   "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
@@ -22,7 +22,8 @@ self.addEventListener("fetch", (e) => {
   const aNous = url.origin === location.origin || e.request.url.startsWith(SDK);
   if (e.request.method !== "GET" || !aNous) return;
   e.respondWith(
-    fetch(e.request)
+    // "no-cache" : on redemande toujours au serveur la dernière version (GitHub garde sinon une copie 10 minutes).
+    fetch(e.request, { cache: "no-cache" })
       .then((rep) => {
         if (rep.ok) { const copie = rep.clone(); caches.open(CACHE).then((c) => c.put(e.request, copie)); }
         return rep;

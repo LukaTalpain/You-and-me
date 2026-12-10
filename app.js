@@ -203,7 +203,7 @@ function afficher(animer = false) {
   }
 
   const barreFiltres = $("#filtres");
-  barreFiltres.hidden = !r.filtres || !items.length;
+  barreFiltres.hidden = !r.filtres;
   let visibles = items;
   if (!barreFiltres.hidden) {
     const choisi = filtre[onglet] || 0;
@@ -435,4 +435,12 @@ $("#connexion").onsubmit = async (e) => {
 if (store.configuree) store.surConnexion(demarrer);
 else $("#chargement").textContent = "Firebase n'est pas encore configuré : remplis firebase-config.js (voir README).";
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator) {
+  // Quand une nouvelle version de l'app arrive, on recharge une fois pour l'afficher tout de suite.
+  const avait = !!navigator.serviceWorker.controller;
+  let recharge = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (avait && !recharge) { recharge = true; location.reload(); }
+  });
+  navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+}
