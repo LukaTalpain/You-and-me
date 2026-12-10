@@ -147,6 +147,21 @@ select { -webkit-appearance: none; appearance: none; }
 .choix.rose button.eteinte { color: var(--vide-etoile); }
 .carte.notee { cursor: pointer; }
 
+/* Restos : tags */
+.rangee-tags { max-width: 640px; margin: 8px auto 0; padding: 0 16px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.rangee-tags::-webkit-scrollbar { display: none; }
+.rangee-tags button, .choix-tags button { flex: none; padding: 7px 13px; border-radius: 99px; background: var(--carte); font-size: 14px; font-weight: 600; color: var(--doux); box-shadow: var(--ombre); white-space: nowrap; }
+.rangee-tags button.on, .choix-tags button.on { background: var(--texte); color: var(--fond); }
+.etiquettes { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.etiquettes span { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--champ); color: var(--doux); }
+.bloc-tags { display: grid; gap: 8px; }
+.bloc-tags .libelle { color: var(--doux); font-size: 13px; font-weight: 600; }
+.choix-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.choix-tags button { box-shadow: none; background: var(--champ); }
+.choix-tags:empty { display: none; }
+.ajout-tag { display: flex; gap: 8px; }
+.ajout-tag button { flex: none; }
+
 /* Suggestions TMDB */
 img.vignette { object-fit: cover; background: var(--champ); }
 .suggestions { display: grid; gap: 4px; margin-top: 6px; background: var(--carte); border-radius: 16px; padding: 6px; box-shadow: 0 8px 24px #0002; }

@@ -41,6 +41,13 @@ let onglet = "notes";
 let donnees = {};        // { rubrique: [éléments] }
 let membres = {};        // { uid: prénom }
 let ecoutes = [];        // fonctions de désabonnement
+let tagChoisi = null;    // Restos : tag sélectionné au-dessus de la liste
+// Tous les tags déjà utilisés dans les restos, du plus courant au plus rare.
+function tousLesTags() {
+  const n = new Map();
+  for (const r of donnees.restos || []) for (const t of r.tags || []) n.set(t, (n.get(t) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([t]) => t);
+}
 let filtre = {};         // { rubrique: 0 = Tous, 1 = À voir / À tester, 2 = Vus / Testés }
 // Vu / testé = au moins un de vous deux a mis une note.
 // Films : la case « Vu » décide. Anciens films sans case, et restos : vu = au moins une note.
@@ -184,6 +191,7 @@ function carteSansBadge(col, item, index) {
     ligne.append(el("span", {}, avatar(uid), notes[uid] ? etoiles(notes[uid]) : el("span", { className: "sous", textContent: enAttente ? "pas d'envie notée" : "pas encore noté" })));
   }
   c.append(ligne);
+  if (item.tags?.length) c.append(el("div", { className: "etiquettes" }, ...item.tags.map((t) => el("span", { textContent: t }))));
   if (enAttente) {
     // Case « Vu » : un toucher et le film passe dans « Vus ».
     const vu = el("button", { type: "button", className: "case-vu", ariaLabel: "Marquer comme vu" }, dessin(COCHE), el("span", { textContent: "Vu ?" }));
@@ -253,6 +261,17 @@ function afficher(animer = false) {
         onclick: () => { filtre[onglet] = n; afficher(true); } },
         nom, el("span", { className: "compte", textContent: groupes[n].length }))));
     barreFiltres.style.setProperty("--pos", choisi);
+  }
+
+  // Restos : rangée de tags pour choisir selon l'envie du moment.
+  const rangeeTags = $("#tags");
+  const tags = onglet === "restos" ? tousLesTags() : [];
+  if (tagChoisi && !tags.includes(tagChoisi)) tagChoisi = null;
+  rangeeTags.hidden = !tags.length;
+  if (tags.length) {
+    if (tagChoisi) visibles = visibles.filter((i) => (i.tags || []).includes(tagChoisi));
+    rangeeTags.replaceChildren(...tags.map((t) => el("button", { type: "button", className: t === tagChoisi ? "on" : "", textContent: t,
+      ariaPressed: String(t === tagChoisi), onclick: () => { tagChoisi = tagChoisi === t ? null : t; afficher(true); } })));
   }
 
   const liste = $("#liste");
@@ -426,9 +445,32 @@ function ouvrirFiche(col, item) {
     }
   }
 
+  // Restos : choix des tags + création d'un nouveau tag.
+  let mesTags = [...(item?.tags || [])], blocTags = null;
+  if (col === "restos") {
+    const puces = el("div", { className: "choix-tags" });
+    const nouveau = el("input", { placeholder: "Nouveau tag (ex. 🍣 japonais)", maxLength: 24, enterKeyHint: "done" });
+    const ajouterTag = () => {
+      const t = nouveau.value.trim().toLowerCase();
+      if (t && !mesTags.includes(t)) mesTags.push(t);
+      nouveau.value = "";
+      dessinerTags();
+    };
+    nouveau.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ajouterTag(); } });
+    const dessinerTags = () => {
+      const proposes = [...new Set([...tousLesTags(), ...mesTags])];
+      puces.replaceChildren(...proposes.map((t) => el("button", { type: "button", textContent: t, className: mesTags.includes(t) ? "on" : "",
+        onclick: () => { mesTags = mesTags.includes(t) ? mesTags.filter((x) => x !== t) : [...mesTags, t]; dessinerTags(); } })));
+    };
+    dessinerTags();
+    blocTags = el("div", { className: "bloc-tags" }, el("span", { className: "libelle", textContent: "Tags" }), puces,
+      el("div", { className: "ajout-tag" }, nouveau, el("button", { type: "button", textContent: "Ajouter", onclick: ajouterTag })));
+  }
+
   // Fiche existante : on ne met pas le curseur dans un champ, pour ne pas ouvrir le clavier.
   const entete = el("h3", { textContent: item ? item.titre : r.nouveau, tabIndex: -1, autofocus: !!item });
   const contenu = [entete, ...champs];
+  if (blocTags) contenu.push(blocTags);
   if (blocVu) contenu.push(blocVu);
   if (blocNote) contenu.push(blocNote);
   contenu.push(el("div", { className: "actions" },
@@ -454,6 +496,7 @@ function ouvrirFiche(col, item) {
       // Seuls les champs modifiés sont envoyés, pour ne pas écraser ceux de l'autre.
       const changes = Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => v !== (item[k] || "")));
       const nouvelleNote = note !== ancienneNote ? note : undefined;
+      if (col === "restos" && JSON.stringify(mesTags) !== JSON.stringify(item.tags || [])) changes.tags = mesTags;
       if (estFilm) {
         if (vu !== estVu(item)) changes.vu = vu;
         if (envie !== ancienneEnvie) changes[`envie.${moi.uid}`] = envie;
@@ -463,6 +506,7 @@ function ouvrirFiche(col, item) {
     } else {
       const doc = { ...valeurs, cree: Date.now() };
       if (r.notes) doc.ratings = note && vu ? { [moi.uid]: note } : {};
+      if (col === "restos") doc.tags = mesTags;
       if (estFilm) { doc.vu = vu; doc.envie = envie ? { [moi.uid]: envie } : {}; }
       if (r.coche) doc.fait = false;
       doc.auteur = moi.uid;
