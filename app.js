@@ -415,7 +415,7 @@ function ouvrirFiche(col, item) {
     const liste = el("div", { className: "suggestions", hidden: true });
     titre.autocomplete = "off";
     titre.placeholder = "Tape un titre, je propose…";
-    titre.after(liste);
+    titre.parentElement.after(liste); // hors du <label>, sinon Safari détourne le toucher
     let minuteur = null, requete = null;
     titre.addEventListener("input", () => {
       choixTmdb = null;
@@ -461,7 +461,7 @@ function ouvrirFiche(col, item) {
           onclick: () => { if (vu) note = note === n ? 0 : n; else envie = envie === n ? 0 : n; dessiner(); } })));
     };
     dessiner();
-    blocNote = el("label", {}, titreNote, choix);
+    blocNote = el("div", { className: "groupe" }, titreNote, choix); // pas de <label> : sur iPhone il renverrait le toucher vers la 1re étoile
     if (estFilm) {
       const caseVu = el("input", { type: "checkbox", className: "switch", checked: vu });
       caseVu.onchange = () => { vu = caseVu.checked; dessiner(); };
