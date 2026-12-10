@@ -1,14 +1,17 @@
 import * as store from "./store.js";
+import * as cadeaux from "./cadeaux.js";
 
 // Petits dessins (icônes des onglets et des rubriques vides). Ce sont des textes fixes, écrits ici.
 const ICONES = {
   notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z M9 12h7M9 16h5"/></svg>',
   restos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-2 2-2 7 0 9v9"/></svg>',
   films: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M10 9.5v6l5-3z" fill="currentColor"/></svg>',
+  cadeaux: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13M12 8c-1.5-4-6-4-6-1.5S10 8 12 8c2 0 6 1 6-1.5S13.5 4 12 8"/></svg>',
   envies: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
 };
 const COCHE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
 const POUBELLE = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#d6456f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+const DESSIN_CADEAU = '<svg viewBox="0 0 140 120"><ellipse cx="70" cy="110" rx="48" ry="7" fill="#d6456f22"/><rect x="30" y="50" width="80" height="56" rx="8" fill="var(--carte)" stroke="#f3c9d4" stroke-width="3"/><rect x="24" y="38" width="92" height="16" rx="5" fill="var(--haut)" stroke="#f3c9d4" stroke-width="3"/><path d="M70 38v68" stroke="#d6456f" stroke-width="6"/><path d="M70 38c-6-16-26-16-24-5s18 5 24 5c6 0 22 6 24-5s-18-11-24 5" fill="none" stroke="#d6456f" stroke-width="4"/><text x="104" y="30" font-size="18" fill="#ff8a65">♥</text></svg>';
 const sol = '<ellipse cx="70" cy="110" rx="48" ry="7" fill="#d6456f22"/>';
 const DESSINS = {
   notes: `<svg viewBox="0 0 140 120">${sol}<rect x="34" y="18" width="72" height="84" rx="10" fill="var(--postit2)" stroke="#f5c96b" stroke-width="3" transform="rotate(-6 70 60)"/><path d="M50 46h40M50 60h40M50 74h24" stroke="#e0b44f" stroke-width="4" stroke-linecap="round" transform="rotate(-6 70 60)"/><text x="104" y="26" font-size="20" fill="#ff8a65">♥</text></svg>`,
@@ -25,6 +28,8 @@ const RUBRIQUES = {
             nouveau: "Nouveau resto", vide: ["Aucun resto pour l'instant", "Ajoutez le prochain resto à tester, et notez-le chacun après.", "Ajouter un resto"] },
   films:  { nom: "Films", titre: "Films & séries", notes: true, filtres: ["À voir", "Vus"], champs: [["titre", "Titre du film ou de la série"], ["details", "Année, plateforme, ciné…"], ["commentaire", "Commentaire", "textarea"]],
             nouveau: "Nouveau film", vide: ["Aucun film ni série pour l'instant", "Ajoutez le prochain film ou la prochaine série à voir ensemble, et notez-les après.", "Ajouter un film"] },
+  // Cadeaux : rubrique spéciale, tout son code est dans cadeaux.js.
+  cadeaux: { nom: "Cadeaux", titre: "Nos cadeaux", special: true },
   envies: { nom: "À faire", titre: "À faire", coche: true, champs: [["titre", "On veut…"]],
             nouveau: "Nouvelle envie", vide: ["La liste est vide", "Patinoire, week-end, recette à tester… notez tout ce que vous voulez faire ensemble.", "Ajouter une envie"] },
 };
@@ -185,12 +190,29 @@ function afficher(animer = false) {
   profil.ariaLabel = "Profil";
   $("#onglets").replaceChildren(...Object.entries(RUBRIQUES).map(([cle, { nom }]) => {
     const b = el("button", { type: "button", className: cle === onglet ? "actif" : "",
-      onclick: () => { if (cle !== onglet) { marquerVu(onglet); onglet = cle; scrollTo(0, 0); afficher(true); } } });
+      onclick: () => {
+        if (cle === onglet) { if (cle === "cadeaux" && cadeaux.personneOuverte()) { cadeaux.fermerPersonne(); scrollTo(0, 0); afficher(true); } return; }
+        marquerVu(onglet); cadeaux.fermerPersonne(); onglet = cle; scrollTo(0, 0); afficher(true);
+      } });
     b.innerHTML = ICONES[cle];
     b.append(nom);
-    if (cle !== onglet && (donnees[cle] || []).some((i) => estNouveau(cle, i))) b.append(el("i", { className: "point", ariaLabel: "nouveau" }));
+    const listeNouv = cle === "cadeaux" ? [...(donnees.cadeaux || []), ...cadeaux.lesIdees()] : (donnees[cle] || []);
+    if (cle !== onglet && listeNouv.some((i) => estNouveau(cle, i))) b.append(el("i", { className: "point", ariaLabel: "nouveau" }));
     return b;
   }));
+  if (r.special) {
+    const p = cadeaux.personneOuverte();
+    $("#titre").replaceChildren(p
+      ? el("button", { type: "button", className: "retour", textContent: "‹ Cadeaux", onclick: () => { cadeaux.fermerPersonne(); afficher(true); } })
+      : r.titre);
+    $("#progression").hidden = true;
+    $("#filtres").hidden = true;
+    $("#btn-modifier").hidden = !p;
+    $("#btn-profil").hidden = !!p;
+    return cadeaux.afficher($("#liste"), animer);
+  }
+  $("#btn-modifier").hidden = true;
+  $("#btn-profil").hidden = false;
   // Non faits d'abord, puis les plus récents.
   const items = [...(donnees[onglet] || [])].sort((a, b) => (!!a.fait - !!b.fait) || b.cree - a.cree);
 
@@ -398,12 +420,21 @@ function montrer(id) {
 function demarrer(utilisateur) {
   ecoutes.forEach((stop) => stop());
   ecoutes = []; donnees = {}; membres = {};
+  cadeaux.setPersonnes([]); cadeaux.setIdees([]); cadeaux.fermerPersonne();
   moi = utilisateur;
   fiche.close();
   if (!moi) return montrer("connexion");
   const erreur = (e) => toast(e.code === "permission-denied"
     ? "Accès refusé : vérifie les UID dans les règles Firestore." : "Erreur : " + e.code);
-  for (const col of Object.keys(RUBRIQUES))
+  const erreurCadeaux = (e) => toast(e.code === "permission-denied"
+    ? "Cadeaux : il faut publier les nouvelles règles Firestore (voir le message de Claude)." : "Erreur : " + e.code);
+  ecoutes.push(store.ecouter("personnes", (l) => { donnees.cadeaux = l; cadeaux.setPersonnes(l); afficher(); }, erreurCadeaux));
+  // Idées : celles qui ne sont pas secrètes + toutes les miennes (secrètes comprises).
+  let partagees = [], miennes = [];
+  const fusion = () => { const m = new Map([...partagees, ...miennes].map((i) => [i.id, i])); cadeaux.setIdees([...m.values()]); afficher(); };
+  ecoutes.push(store.ecouterSi("idees", "secret", false, (l) => { partagees = l; fusion(); }, erreurCadeaux));
+  ecoutes.push(store.ecouterSi("idees", "auteur", moi.uid, (l) => { miennes = l; fusion(); }, erreurCadeaux));
+  for (const col of Object.keys(RUBRIQUES).filter((k) => !RUBRIQUES[k].special))
     ecoutes.push(store.ecouter(col, (items) => {
       const premier = !donnees[col];
       donnees[col] = items;
@@ -418,7 +449,15 @@ function demarrer(utilisateur) {
 // Quand on quitte l'app, la rubrique ouverte compte comme vue.
 document.addEventListener("visibilitychange", () => { if (document.hidden) marquerVu(onglet); });
 
-$("#ajouter").onclick = () => ouvrirFiche(onglet);
+$("#ajouter").onclick = () => (onglet === "cadeaux" ? cadeaux.ajouter() : ouvrirFiche(onglet));
+$("#btn-modifier").onclick = () => cadeaux.modifierPersonne();
+
+cadeaux.init({
+  el, dessin, avatar, prenom, toast, ecrire, demander, ouvrirFeuille, fermerFiche, DESSIN_CADEAU,
+  moi: () => moi,
+  estNouveau: (i) => estNouveau("cadeaux", i),
+  rafraichir: (animer) => afficher(animer),
+});
 $("#btn-profil").onclick = ouvrirProfil;
 
 $("#connexion").onsubmit = async (e) => {
