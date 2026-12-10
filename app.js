@@ -285,8 +285,14 @@ function afficher(animer = false) {
   }
   $("#btn-modifier").hidden = true;
   $("#btn-profil").hidden = false;
-  // Non faits d'abord, puis les plus récents.
-  const items = [...(donnees[onglet] || [])].sort((a, b) => (!!a.fait - !!b.fait) || b.cree - a.cree);
+  // Restos et films : le plus d'étoiles en haut (moyenne de nous deux), les non notés en bas.
+  // Films pas encore vus : on classe selon l'envie. Ailleurs : non faits d'abord, puis les plus récents.
+  const score = (i) => {
+    const v = Object.values((onglet === "films" && !estVu(i) ? i.envie : i.ratings) || {}).filter(Boolean);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -1;
+  };
+  const items = [...(donnees[onglet] || [])].sort((a, b) =>
+    (!!a.fait - !!b.fait) || (r.notes ? score(b) - score(a) : 0) || b.cree - a.cree);
 
   const prog = $("#progression");
   prog.hidden = !r.coche || !items.length;
