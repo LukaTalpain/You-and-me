@@ -135,6 +135,18 @@ nav button { position: relative; }
 .switch:checked::after { transform: translateX(20px); }
 select { -webkit-appearance: none; appearance: none; }
 
+/* Films à voir : case « Vu » et étoiles d'envie en rose */
+.a-voir .etoiles { color: var(--accent); }
+.badge.envie { background: var(--haut); color: var(--accent); }
+.case-vu { grid-column: 1 / 4; justify-self: end; margin-top: 6px; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; background: var(--champ); font-size: 14px; color: var(--doux); }
+.case-vu > span:first-child { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--bord); display: grid; place-items: center; }
+.case-vu svg { opacity: 0; }
+.case-vu:active > span:first-child { background: var(--degrade); border-color: transparent; }
+.case-vu:active svg { opacity: 1; }
+.choix.rose button { color: var(--accent); }
+.choix.rose button.eteinte { color: var(--vide-etoile); }
+.carte.notee { cursor: pointer; }
+
 /* Suggestions TMDB */
 img.vignette { object-fit: cover; background: var(--champ); }
 .suggestions { display: grid; gap: 4px; margin-top: 6px; background: var(--carte); border-radius: 16px; padding: 6px; box-shadow: 0 8px 24px #0002; }

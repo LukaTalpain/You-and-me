@@ -43,7 +43,9 @@ let membres = {};        // { uid: prénom }
 let ecoutes = [];        // fonctions de désabonnement
 let filtre = {};         // { rubrique: 0 = Tous, 1 = À voir / À tester, 2 = Vus / Testés }
 // Vu / testé = au moins un de vous deux a mis une note.
-const estVu = (item) => Object.values(item.ratings || {}).some(Boolean);
+// Films : la case « Vu » décide. Anciens films sans case, et restos : vu = au moins une note.
+const estVu = (item) => item.vu ?? Object.values(item.ratings || {}).some(Boolean);
+const moyenne = (l) => Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 2) / 2;
 
 // « Nouveau » : ce que l'autre a ajouté depuis ta dernière visite de la rubrique.
 // La date de dernière visite est gardée sur le téléphone (une par rubrique).
@@ -160,15 +162,16 @@ function carteSansBadge(col, item, index) {
 
   // Films et restos
   const [c1, c2] = TEINTES[hache(item.titre) % TEINTES.length];
-  const notes = item.ratings || {};
+  // Film pas encore vu : les étoiles disent l'envie de le voir. Sinon : la note.
+  const enAttente = col === "films" && !estVu(item);
+  const notes = (enAttente ? item.envie : item.ratings) || {};
   const valeurs = Object.values(notes).filter(Boolean);
   let badge = null;
-  if (!notes[moi.uid] && valeurs.length) badge = el("span", { className: "badge toi", textContent: "à toi !" });
-  else if (valeurs.length) {
-    const moyenne = valeurs.reduce((a, b) => a + b, 0) / valeurs.length;
-    badge = el("span", { className: "badge", textContent: (Math.round(moyenne * 2) / 2).toLocaleString("fr-FR") + " ★" });
-  }
-  const c = el("button", { type: "button", className: "carte notee", onclick: ouvrir },
+  if (enAttente) {
+    if (valeurs.length) badge = el("span", { className: "badge envie", textContent: "envie " + moyenne(valeurs).toLocaleString("fr-FR") + " ★" });
+  } else if (!notes[moi.uid] && valeurs.length) badge = el("span", { className: "badge toi", textContent: "à toi !" });
+  else if (valeurs.length) badge = el("span", { className: "badge", textContent: moyenne(valeurs).toLocaleString("fr-FR") + " ★" });
+  const c = el("div", { className: "carte notee" + (enAttente ? " a-voir" : ""), role: "button", tabIndex: 0, onclick: ouvrir },
     item.poster
       ? el("img", { className: "vignette", src: item.poster, alt: "", loading: "lazy" })
       : el("span", { className: "vignette", textContent: item.titre.charAt(0).toUpperCase(), style: `background:linear-gradient(160deg,${c1},${c2})` }),
@@ -178,9 +181,20 @@ function carteSansBadge(col, item, index) {
   const ligne = el("div", { className: "notes" });
   const uids = new Set([moi.uid, ...Object.keys(membres), ...Object.keys(notes)]);
   for (const uid of uids) {
-    ligne.append(el("span", {}, avatar(uid), notes[uid] ? etoiles(notes[uid]) : el("span", { className: "sous", textContent: "pas encore noté" })));
+    ligne.append(el("span", {}, avatar(uid), notes[uid] ? etoiles(notes[uid]) : el("span", { className: "sous", textContent: enAttente ? "pas d'envie notée" : "pas encore noté" })));
   }
   c.append(ligne);
+  if (enAttente) {
+    // Case « Vu » : un toucher et le film passe dans « Vus ».
+    const vu = el("button", { type: "button", className: "case-vu", ariaLabel: "Marquer comme vu" }, dessin(COCHE), el("span", { textContent: "Vu ?" }));
+    vu.onclick = (e) => {
+      e.stopPropagation();
+      coeurs(vu);
+      ecrire(store.modifier(col, item.id, { vu: true }));
+      toast("Vu ! Touche la carte pour lui mettre ta note.");
+    };
+    c.append(vu);
+  }
   return c;
 }
 
@@ -386,19 +400,36 @@ function ouvrirFiche(col, item) {
     });
   }
 
-  let blocNote = null;
+  // Films : case « Vu ». Avant d'avoir vu le film, les étoiles = mon envie ; après = ma note.
+  const estFilm = col === "films";
+  const ancienneEnvie = item?.envie?.[moi.uid] || 0;
+  let envie = ancienneEnvie;
+  let vu = estFilm ? (item ? estVu(item) : false) : true;
+  let blocNote = null, blocVu = null;
   if (r.notes) {
-    const choix = el("div", { className: "choix" });
-    const dessiner = () => choix.replaceChildren(...[1, 2, 3, 4, 5].map((n) =>
-      el("button", { type: "button", textContent: "★", className: n <= note ? "" : "eteinte", ariaLabel: n + " étoiles",
-        onclick: () => { note = note === n ? 0 : n; dessiner(); } })));
+    const choix = el("div", { className: "choix" + (vu ? "" : " rose") });
+    const titreNote = el("span", {});
+    const dessiner = () => {
+      const valeur = vu ? note : envie;
+      titreNote.textContent = vu ? "Ma note" : "Mon envie de le voir";
+      choix.className = "choix" + (vu ? "" : " rose");
+      choix.replaceChildren(...[1, 2, 3, 4, 5].map((n) =>
+        el("button", { type: "button", textContent: "★", className: n <= valeur ? "" : "eteinte", ariaLabel: n + " étoiles",
+          onclick: () => { if (vu) note = note === n ? 0 : n; else envie = envie === n ? 0 : n; dessiner(); } })));
+    };
     dessiner();
-    blocNote = el("label", {}, "Ma note", choix);
+    blocNote = el("label", {}, titreNote, choix);
+    if (estFilm) {
+      const caseVu = el("input", { type: "checkbox", className: "switch", checked: vu });
+      caseVu.onchange = () => { vu = caseVu.checked; dessiner(); };
+      blocVu = el("label", { className: "bascule" }, el("span", {}, "👀 Déjà vu", el("small", { textContent: "Coche quand vous l'avez vu" })), caseVu);
+    }
   }
 
   // Fiche existante : on ne met pas le curseur dans un champ, pour ne pas ouvrir le clavier.
   const entete = el("h3", { textContent: item ? item.titre : r.nouveau, tabIndex: -1, autofocus: !!item });
   const contenu = [entete, ...champs];
+  if (blocVu) contenu.push(blocVu);
   if (blocNote) contenu.push(blocNote);
   contenu.push(el("div", { className: "actions" },
     el("button", { type: "button", textContent: "Annuler", onclick: fermerFiche }),
@@ -423,11 +454,16 @@ function ouvrirFiche(col, item) {
       // Seuls les champs modifiés sont envoyés, pour ne pas écraser ceux de l'autre.
       const changes = Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => v !== (item[k] || "")));
       const nouvelleNote = note !== ancienneNote ? note : undefined;
+      if (estFilm) {
+        if (vu !== estVu(item)) changes.vu = vu;
+        if (envie !== ancienneEnvie) changes[`envie.${moi.uid}`] = envie;
+      }
       if (Object.keys(changes).length || nouvelleNote !== undefined)
         ecrire(store.modifier(col, item.id, changes, moi.uid, nouvelleNote));
     } else {
       const doc = { ...valeurs, cree: Date.now() };
-      if (r.notes) doc.ratings = note ? { [moi.uid]: note } : {};
+      if (r.notes) doc.ratings = note && vu ? { [moi.uid]: note } : {};
+      if (estFilm) { doc.vu = vu; doc.envie = envie ? { [moi.uid]: envie } : {}; }
       if (r.coche) doc.fait = false;
       doc.auteur = moi.uid;
       ecrire(store.creer(col, doc));
