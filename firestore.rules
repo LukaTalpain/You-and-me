@@ -20,7 +20,7 @@ service cloud.firestore {
     // Cadeaux : les personnes sont partagées.
     match /personnes/{id} { allow read, write: if membre(); }
 
-    // Idées cadeaux : une idée « secrète » n'est visible et modifiable que par celui qui l'a écrite.
+    // Idées cadeaux : une idée "secrète" n'est visible et modifiable que par celui qui l'a écrite.
     match /idees/{id} {
       allow read, delete: if membre() && (resource.data.secret == false || resource.data.auteur == request.auth.uid);
       allow create: if membre() && request.resource.data.auteur == request.auth.uid && request.resource.data.secret is bool;
