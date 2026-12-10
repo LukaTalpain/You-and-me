@@ -156,7 +156,7 @@ function fichePersonne(p) {
   const contenu = [
     el("h3", { textContent: p ? "Modifier " + p.nom : "Nouvelle personne", tabIndex: -1, autofocus: !!p }),
     el("div", { className: "tete-emoji" }, saisie, el("label", { style: "flex:1" }, "Prénom", nom)),
-    el("label", {}, "Une petite icône", rangee),
+    el("div", { className: "groupe" }, "Une petite icône", rangee), // div et pas label : bug iPhone
     el("div", { className: "deux-col" }, el("label", {}, "Occasion", occ), el("label", {}, "Date (facultatif)", date)),
     el("div", { className: "actions" },
       el("button", { type: "button", textContent: "Annuler", onclick: c.fermerFiche }),
@@ -218,7 +218,7 @@ function ficheIdee(i, pers) {
     el("h3", { textContent: i ? i.titre : `Nouvelle idée pour ${p.nom}`, tabIndex: -1, autofocus: !!i }),
     el("div", { className: "tete-emoji" }, saisie, el("div", { style: "flex:1" }, lTitre)),
     rangee,
-    el("label", {}, "Budget", budgets),
+    el("div", { className: "groupe" }, "Budget", budgets),
     el("div", { className: "deux-col" }, lPrix, lLieu),
     lLien,
     el("div", { className: "deux-col" }, lTaille, lPour),
