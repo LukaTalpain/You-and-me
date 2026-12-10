@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#c2416b">
+  <meta name="theme-color" content="#ffe3e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#3a1a25" media="(prefers-color-scheme: dark)">
   <title>Nous Deux</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -17,7 +18,9 @@
   <p id="chargement">Chargement…</p>
 
   <form id="connexion" hidden>
+    <img class="logo" src="icon-192.png" alt="">
     <h1>Nous Deux</h1>
+    <p class="bienvenue">Rien que nous deux ♥</p>
     <label>Email <input name="email" type="email" autocomplete="username" required></label>
     <label>Mot de passe <input name="mdp" type="password" autocomplete="current-password" required></label>
     <button class="principal">Se connecter</button>
@@ -29,12 +32,14 @@
       <h1 id="titre"></h1>
       <button id="btn-profil" type="button"></button>
     </header>
+    <div id="progression" class="progression" hidden></div>
     <main id="liste"></main>
-    <button id="ajouter" type="button" aria-label="Ajouter">+</button>
+    <button id="ajouter" type="button" aria-label="Ajouter"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <nav id="onglets"></nav>
   </div>
 
-  <dialog id="fiche"><form method="dialog" id="form-fiche"></form></dialog>
+  <dialog id="fiche" class="feuille"><form method="dialog" id="form-fiche"></form></dialog>
+  <dialog id="alerte" class="alerte"><form method="dialog" id="form-alerte"></form></dialog>
   <div id="toast" role="status" hidden></div>
 
   <script type="module" src="app.js"></script>
