@@ -37,3 +37,8 @@ export function modifier(col, id, champs, uid, maNote) {
   if (maNote !== undefined) maj[`ratings.${uid}`] = maNote === 0 ? F.deleteField() : maNote;
   return F.updateDoc(F.doc(db, col, id), maj);
 }
+
+// Écoute seulement les documents où champ == valeur (sert aux idées cadeaux secrètes).
+export const ecouterSi = (col, champ, valeur, cb, erreur) =>
+  F.onSnapshot(F.query(F.collection(db, col), F.where(champ, "==", valeur)),
+    (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), erreur);
