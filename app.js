@@ -1,6 +1,7 @@
 import * as store from "./store.js";
 import * as cadeaux from "./cadeaux.js";
 import * as tmdb from "./tmdb.js";
+import * as coeur from "./coeur.js";
 
 // Petits dessins (icônes des onglets et des rubriques vides). Ce sont des textes fixes, écrits ici.
 const ICONES = {
@@ -37,9 +38,11 @@ const RUBRIQUES = {
 
 const $ = (s) => document.querySelector(s);
 let moi = null;          // utilisateur connecté
-let onglet = "notes";
+let onglet = "coeur";     // l'app s'ouvre sur l'écran « Je t'aime »
 let donnees = {};        // { rubrique: [éléments] }
-let membres = {};        // { uid: prénom }
+let membres = {};
+let themes = {};          // { uid: thème choisi }
+const monTheme = () => themes[moi?.uid] || localStorage.getItem("nous2-mon-theme") || "rose";        // { uid: prénom }
 let ecoutes = [];        // fonctions de désabonnement
 const CARNET = ["notes", "envies"];  // les deux rubriques de l'onglet « Carnet »
 let dernierCarnet = "notes";
@@ -210,7 +213,7 @@ function carteSansBadge(col, item, index) {
 
 function afficher(animer = false) {
   const r = RUBRIQUES[onglet];
-  $("#titre").textContent = r.titre;
+  $("#titre").textContent = r ? r.titre : "Nous deux";
   const profil = $("#btn-profil");
   profil.textContent = initiale(moi.uid);
   profil.style.background = couleur(moi.uid);
@@ -218,7 +221,8 @@ function afficher(animer = false) {
   // Barre du bas : Notes et À faire partagent un seul onglet « Carnet ».
   const dansCarnet = CARNET.includes(onglet);
   if (dansCarnet) dernierCarnet = onglet;
-  $("#onglets").replaceChildren(...Object.entries(RUBRIQUES).filter(([cle]) => cle !== "envies").map(([cle, { nom }]) => {
+  coeur.appliquerTheme(coeur.themeDuJour(monTheme()));
+  const boutons = Object.entries(RUBRIQUES).filter(([cle]) => cle !== "envies").map(([cle, { nom }]) => {
     const groupe = cle === "notes" ? CARNET : [cle];
     const actif = groupe.includes(onglet);
     const b = el("button", { type: "button", className: actif ? "actif" : "",
@@ -231,7 +235,21 @@ function afficher(animer = false) {
     const nouv = groupe.some((g) => g !== onglet && (g === "cadeaux" ? [...(donnees.cadeaux || []), ...cadeaux.lesIdees()] : (donnees[g] || [])).some((i) => estNouveau(g, i)));
     if (!actif && nouv) b.append(el("i", { className: "point", ariaLabel: "nouveau" }));
     return b;
-  }));
+  });
+  // Bouton cœur rond au milieu de la barre.
+  const bCoeur = el("button", { type: "button", className: "bouton-coeur" + (onglet === "coeur" ? " actif" : ""), ariaLabel: "Je t'aime",
+    onclick: () => { if (onglet !== "coeur") { marquerVu(onglet); cadeaux.fermerPersonne(); onglet = "coeur"; scrollTo(0, 0); afficher(true); } } });
+  bCoeur.append(dessin(coeur.ICONE_COEUR, { className: "rond" }));
+  if (coeur.pointCoeur()) bCoeur.append(el("i", { className: "point" }));
+  boutons.splice(2, 0, bCoeur);
+  $("#onglets").replaceChildren(...boutons);
+  $("#ajouter").hidden = onglet === "coeur";
+  if (onglet === "coeur") {
+    for (const id of ["#carnet", "#progression", "#filtres", "#tags", "#btn-modifier"]) $(id).hidden = true;
+    $("#btn-profil").hidden = false;
+    $("#titre").textContent = "Nous deux";
+    return coeur.afficher($("#liste"));
+  }
 
   // Interrupteur Notes / À faire en haut du carnet.
   const seg = $("#carnet");
@@ -540,23 +558,48 @@ function ouvrirFiche(col, item) {
   });
 }
 
+// Profil : ton identité vient de ton compte (e-mail + mot de passe), pas d'un choix dans l'app.
 function ouvrirProfil() {
-  const nom = el("input", { value: membres[moi.uid] || "", maxLength: 30, placeholder: "Ton prénom" });
-  const uids = [...new Set([moi.uid, ...Object.keys(membres)])].sort();
-  const couple = el("div", { className: "couple" }, ...uids.map((uid) =>
-    el("div", { className: uid === moi.uid ? "moi" : "" }, avatar(uid), prenom(uid))));
-  ouvrirFeuille([
-    el("h3", { textContent: "C'est qui ?" }), couple, el("label", {}, "Ton prénom", nom),
-    el("div", { className: "actions", style: "grid-template-columns:1fr 1fr" },
-      el("button", { type: "button", textContent: "Déconnexion", onclick: async () => {
-        fermerFiche();
-        if (await demander({ titre: "Se déconnecter ?", texte: "Il faudra remettre ton e-mail et ton mot de passe.", oui: "Déconnexion" })) store.deconnecter();
-      } }),
+  const avant = monTheme();
+  let choisi = avant;
+  const nom = el("input", { value: membres[moi.uid] || "", maxLength: 30, placeholder: "Ton prénom", autocomplete: "given-name" });
+  const grand = el("span", { className: "avatar grand", textContent: initiale(moi.uid), style: `background:${couleur(moi.uid)}` });
+  const pastilles = el("div", { className: "themes" });
+  const impose = coeur.themeImpose();
+  const dessinerThemes = () => pastilles.replaceChildren(...Object.entries(coeur.THEMES).map(([cle, t]) =>
+    el("button", { type: "button", className: cle === choisi ? "on" : "", ariaPressed: String(cle === choisi), onclick: () => {
+      choisi = cle; dessinerThemes();
+      if (!impose) coeur.appliquerTheme(cle); // aperçu immédiat
+    } }, el("i", { style: `background:linear-gradient(135deg,${t.a},${t.b})` }), `${t.emoji} ${t.nom}`)));
+  dessinerThemes();
+  const annuler = () => { coeur.appliquerTheme(coeur.themeDuJour(avant)); fermerFiche(); };
+  const contenu = [
+    // Le titre prend le focus à l'ouverture : le clavier ne s'ouvre pas tout seul.
+    el("div", { className: "tete-profil", tabIndex: -1, autofocus: true }, grand,
+      el("div", {}, el("h3", { textContent: prenom(moi.uid) }), el("span", { className: "sous", textContent: moi.email || "" }))),
+    el("label", {}, "Mon prénom", nom),
+    el("div", { className: "groupe" }, "Mon thème", pastilles,
+      el("span", { className: "sous", textContent: impose
+        ? `Aujourd'hui tu as le thème de ${prenom(impose.uid)}, qui t'a dit je t'aime en premier 😉. Le tien revient à minuit.`
+        : "Si l'autre te dit « je t'aime » avant toi, tu auras son thème jusqu'à minuit." })),
+    el("div", { className: "actions" },
+      el("button", { type: "button", textContent: "Annuler", onclick: annuler }),
       el("button", { className: "principal", textContent: "Enregistrer" })),
-  ], () => {
-    if (nom.value.trim()) ecrire(store.ecrireMembre(moi.uid, nom.value.trim().slice(0, 30)));
+    el("button", { type: "button", className: "supprimer", textContent: "Se déconnecter", onclick: async () => {
+      annuler();
+      if (await demander({ titre: "Se déconnecter ?", texte: "Il faudra remettre ton e-mail et ton mot de passe.", oui: "Déconnexion" })) store.deconnecter();
+    } }),
+  ];
+  ouvrirFeuille(contenu, () => {
+    const champs = {};
+    const n = nom.value.trim().slice(0, 30);
+    if (n && n !== membres[moi.uid]) champs.nom = n;
+    if (choisi !== avant) { champs.theme = choisi; localStorage.setItem("nous2-mon-theme", choisi); themes[moi.uid] = choisi; }
+    if (Object.keys(champs).length) ecrire(store.majMembre(moi.uid, champs));
     fermerFiche();
+    afficher();
   });
+  fiche.addEventListener("close", () => coeur.appliquerTheme(coeur.themeDuJour(monTheme())), { once: true });
 }
 
 function montrer(id) {
@@ -565,7 +608,8 @@ function montrer(id) {
 
 function demarrer(utilisateur) {
   ecoutes.forEach((stop) => stop());
-  ecoutes = []; donnees = {}; membres = {};
+  ecoutes = []; donnees = {}; membres = {}; themes = {};
+  coeur.arreter(); onglet = "coeur";
   cadeaux.setPersonnes([]); cadeaux.setIdees([]); cadeaux.fermerPersonne();
   moi = utilisateur;
   fiche.close();
@@ -586,7 +630,13 @@ function demarrer(utilisateur) {
       donnees[col] = items;
       afficher(premier && col === onglet);
     }, erreur));
-  ecoutes.push(store.ecouter("membres", (l) => { membres = Object.fromEntries(l.map((m) => [m.id, m.nom])); afficher(); }, erreur));
+  ecoutes.push(store.ecouter("membres", (l) => {
+    membres = Object.fromEntries(l.filter((m) => m.nom).map((m) => [m.id, m.nom]));
+    themes = Object.fromEntries(l.filter((m) => m.theme).map((m) => [m.id, m.theme]));
+    if (themes[moi.uid]) localStorage.setItem("nous2-mon-theme", themes[moi.uid]);
+    afficher();
+  }, erreur));
+  coeur.suivreJour();
   chargerVisites();
   montrer("app");
   afficher();
@@ -597,6 +647,14 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) marqu
 
 $("#ajouter").onclick = () => (onglet === "cadeaux" ? cadeaux.ajouter() : ouvrirFiche(onglet));
 $("#btn-modifier").onclick = () => cadeaux.modifierPersonne();
+
+coeur.init({
+  el, avatar, prenom, toast, ecrire,
+  moi: () => moi,
+  monTheme,
+  autreUid: () => Object.keys(membres).find((u) => u !== moi.uid) || null,
+  rafraichir: () => { if (moi) afficher(); },
+});
 
 cadeaux.init({
   el, dessin, avatar, prenom, toast, ecrire, demander, ouvrirFeuille, fermerFiche, DESSIN_CADEAU,

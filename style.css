@@ -85,6 +85,59 @@ header h1 { font-size: 32px; line-height: 1.1; letter-spacing: -.4px; }
 nav button { position: relative; }
 .point { position: absolute; top: 4px; left: calc(50% + 10px); width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--carte); }
 
+
+/* ---------- Thèmes ---------- */
+/* Chaque thème remplace quelques couleurs. « Nuit » est toujours sombre. */
+html[data-t=ocean] { --fond: #f2f7fc; --haut: #d8eaff; --texte: #1d2a3a; --doux: #66778c; --bord: #dde6f0; --accent: #2f6fdb; --accent2: #3fc1e0; --champ: #eef3f9; --fait: #f0f6fd; --postit4: #eaf4ff; --ombre: 0 6px 18px #1a3a6a14; }
+html[data-t=sauge] { --fond: #f5f8f3; --haut: #dcefdf; --texte: #1f2b22; --doux: #6a7a6d; --bord: #dfe8df; --accent: #3d8b5f; --accent2: #a3c76b; --etoile: #e0a526; --champ: #eff4ee; --fait: #f1f7f1; --postit4: #eef7ea; --ombre: 0 6px 18px #23402a14; }
+html[data-t=peche] { --fond: #fdf6f0; --haut: #ffe2cc; --texte: #33241a; --doux: #86705f; --bord: #f0e2d6; --accent: #e8662a; --accent2: #ffb347; --etoile: #f59e0b; --champ: #f9efe6; --fait: #fff5ec; --postit4: #fff0e3; --ombre: 0 6px 18px #6a3a1a14; }
+@media (prefers-color-scheme: dark) {
+  html[data-t=ocean] { --fond: #0f141b; --haut: #16284a; --texte: #e8f0fa; --doux: #9fb0c4; --bord: #26354a; --accent: #5b9bff; --champ: #1c2533; --fait: #121a25; --postit4: #1a2436; --ombre: 0 6px 18px #0006; }
+  html[data-t=sauge] { --fond: #10150f; --haut: #1d3524; --texte: #e8f2ea; --doux: #a2b4a5; --bord: #2a3a2d; --accent: #6cc28f; --champ: #1d261e; --fait: #131a14; --postit4: #1c2a1d; --ombre: 0 6px 18px #0006; }
+  html[data-t=peche] { --fond: #17110d; --haut: #3d2414; --texte: #f7ece4; --doux: #bba596; --bord: #3b2d24; --accent: #ff8c4a; --champ: #2a1f18; --fait: #1c1410; --postit4: #2e2016; --ombre: 0 6px 18px #0006; }
+}
+html[data-t=nuit] {
+  color-scheme: dark;
+  --fond: #15122a; --haut: #2c2350; --carte: #221d3d; --texte: #eeeaff; --doux: #a9a2c9; --bord: #3a3360;
+  --accent: #a78bfa; --accent2: #f472b6; --etoile: #fbbf24; --vide-etoile: #3f3866; --champ: #2a2448; --verre: #2a2448cc;
+  --badge: #3d2a55; --badge-texte: #f9a8d4; --toi: #2b2a5a; --toi-texte: #c4b5fd; --ombre: 0 6px 18px #0008;
+  --postit1: #221d3d; --postit2: #2f2840; --postit3: #222650; --postit4: #33204a; --fait: #1c1835;
+}
+
+/* ---------- Bouton cœur au milieu de la barre + écran Je t'aime ---------- */
+.bouton-coeur { position: relative; }
+.bouton-coeur .rond { width: 58px; height: 58px; margin-top: -30px; border-radius: 50%; background: var(--degrade); color: #fff; display: grid; place-items: center; border: 4px solid var(--fond); box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 45%, transparent); transition: transform .2s; }
+.bouton-coeur .rond svg { width: 26px; height: 26px; padding: 0; background: none !important; }
+.bouton-coeur.actif .rond { transform: scale(1.08); }
+.bouton-coeur .point { top: -26px; left: calc(50% + 14px); }
+.accueil { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 12px 8px 0; }
+.accueil .date { color: var(--doux); font-size: 15px; }
+.accueil h2 { font-size: 28px; line-height: 1.15; text-wrap: balance; }
+.bandeau { background: var(--haut); color: var(--accent); border-radius: 99px; padding: 5px 14px; font-size: 14px; font-weight: 700; }
+.gros-coeur { margin: 18px 0 6px; width: min(64vw, 240px); aspect-ratio: 1; border-radius: 50%; padding: 0; display: grid; place-items: center; align-content: center; gap: 4px; color: #fff; font-size: 26px; font-weight: 800;
+  background: radial-gradient(circle at 35% 28%, #ffffff55, transparent 45%), var(--degrade);
+  box-shadow: 0 22px 50px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 -10px 24px #0002; animation: bat 1.6s ease-in-out infinite; }
+.gros-coeur svg { width: 64px; height: 64px; }
+.gros-coeur:disabled { opacity: .8; }
+@keyframes bat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.06); } 30% { transform: scale(1); } 45% { transform: scale(1.04); } }
+.gros-coeur.fait { width: min(44vw, 170px); animation: none; background: var(--carte); color: var(--accent); font-size: 18px; border: 3px solid var(--haut); box-shadow: var(--ombre); }
+.gros-coeur.fait svg { width: 44px; height: 44px; }
+.explication { max-width: 300px; }
+.message { display: flex; align-items: center; gap: 12px; text-align: left; max-width: 420px; }
+.message .avatar { width: 34px; height: 34px; font-size: 15px; }
+.message b { display: block; }
+.coeur.pluie { animation: pluie 1.8s cubic-bezier(.2, .7, .3, 1) forwards; }
+@keyframes pluie { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.3); } }
+
+/* ---------- Profil ---------- */
+.tete-profil { display: flex; align-items: center; gap: 14px; outline: none; }
+.avatar.grand { width: 64px; height: 64px; font-size: 28px; box-shadow: var(--ombre); }
+.tete-profil h3 { font-size: 22px; }
+.themes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.themes button { padding: 6px 2px 8px; border-radius: 16px; font-size: 11px; font-weight: 700; color: var(--texte); border: 2px solid transparent; display: grid; gap: 5px; justify-items: center; }
+.themes button i { display: block; width: 100%; height: 38px; border-radius: 11px; }
+.themes button.on { border-color: var(--accent); background: var(--haut); }
+
 /* ---------- Cadeaux ---------- */
 .retour { background: none; padding: 6px 0; font-size: 17px; color: var(--accent); font-weight: 700; }
 #btn-modifier { width: 42px; height: 42px; padding: 0; border-radius: 50%; background: var(--carte); color: var(--doux); font-weight: 800; box-shadow: var(--ombre); }
@@ -207,7 +260,7 @@ img.vignette { object-fit: cover; background: var(--champ); }
 .vide button { margin-top: 6px; }
 
 /* Bouton + */
-#ajouter { position: fixed; right: 18px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; border-radius: 20px; background: var(--degrade); display: grid; place-items: center; box-shadow: 0 10px 24px #d6456f66; z-index: 3; }
+#ajouter { position: fixed; right: 18px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; border-radius: 20px; background: var(--degrade); display: grid; place-items: center; box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 40%, transparent); z-index: 3; }
 
 /* Barre d'onglets flottante */
 nav { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 520px; margin: auto; height: 66px; border-radius: 24px; background: var(--verre); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 28px #0002; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; z-index: 3; }
