@@ -69,6 +69,22 @@ header h1 { font-size: 32px; line-height: 1.1; letter-spacing: -.4px; }
 .etoiles em { color: var(--vide-etoile); font-style: normal; }
 .avatar { flex: none; width: 20px; height: 20px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; font-style: normal; }
 
+/* Filtres Tous / À voir / Vus : un interrupteur à 3 positions comme sur iPhone */
+.filtres { --pos: 0; position: relative; max-width: 608px; margin: 4px auto 0; width: calc(100% - 32px); display: grid; grid-template-columns: repeat(3, 1fr); background: var(--champ); border-radius: 14px; padding: 3px; }
+.filtres::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 11px; background: var(--carte); box-shadow: 0 2px 8px #0002; transform: translateX(calc(var(--pos) * 100%)); transition: transform .3s cubic-bezier(.2, .9, .3, 1.1); }
+.filtres button { position: relative; background: none; padding: 8px 4px; font-size: 14px; color: var(--doux); border-radius: 11px; display: flex; justify-content: center; align-items: center; gap: 6px; }
+.filtres button.actif { color: var(--texte); }
+.compte { font-size: 11px; font-weight: 700; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--bord); color: var(--doux); }
+.actif .compte { background: var(--haut); color: var(--accent); }
+.rien { text-align: center; color: var(--doux); padding: 40px 16px; }
+
+/* « Nouveau » */
+.carte { position: relative; }
+.nouvelle { box-shadow: 0 0 0 2px var(--accent), var(--ombre); }
+.nouveau { position: absolute; top: -8px; left: 14px; background: var(--degrade); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; box-shadow: 0 3px 8px #d6456f55; }
+nav button { position: relative; }
+.point { position: absolute; top: 4px; left: calc(50% + 10px); width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--carte); }
+
 /* Notes : post-it */
 .postit { display: grid; gap: 4px; }
 .par { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--doux); margin-top: 4px; }
@@ -110,13 +126,14 @@ nav button.actif svg { background: var(--haut); width: 44px; }
 /* Fiches qui glissent du bas */
 dialog { border: 0; padding: 0; background: none; color: var(--texte); max-width: none; max-height: none; }
 dialog::backdrop { background: #2b222680; animation: fondu .25s; }
+dialog.feuille::backdrop { opacity: var(--fond-opacite, 1); }
 @keyframes fondu { from { opacity: 0; } }
 dialog.feuille { margin: auto auto 0; width: 100%; max-width: 560px; }
 dialog.feuille[open] > form { animation: glisse .45s cubic-bezier(.2, .9, .3, 1.15); }
 @keyframes glisse { from { transform: translateY(100%); } }
-.feuille > form { background: var(--carte); border-radius: 28px 28px 0 0; padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 14px; max-height: 92dvh; overflow-y: auto; transition: transform .2s; }
-.poignee { width: 40px; height: 5px; border-radius: 9px; background: var(--bord); margin: 0 auto; padding: 0; touch-action: none; }
-.zone-poignee { padding: 6px 0 4px; margin: -10px -20px 0; touch-action: none; }
+.feuille > form { overscroll-behavior: contain; background: var(--carte); border-radius: 28px 28px 0 0; padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 14px; max-height: 92dvh; overflow-y: auto; transition: transform .2s; }
+.poignee { width: 40px; height: 5px; border-radius: 9px; background: var(--bord); margin: 0 auto; }
+.zone-poignee { padding: 8px 0 10px; margin: -10px -20px -6px; cursor: grab; }
 .feuille h3 { font-size: 22px; }
 .choix { display: flex; justify-content: space-between; max-width: 300px; }
 .choix button { background: none; padding: 0 4px; font-size: 40px; line-height: 1.1; color: var(--etoile); }
