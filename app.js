@@ -1,11 +1,32 @@
 import * as store from "./store.js";
 
+// Petits dessins (icônes des onglets et des rubriques vides). Ce sont des textes fixes, écrits ici.
+const ICONES = {
+  notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z M9 12h7M9 16h5"/></svg>',
+  restos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-2 2-2 7 0 9v9"/></svg>',
+  films: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M10 9.5v6l5-3z" fill="currentColor"/></svg>',
+  envies: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+};
+const COCHE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+const POUBELLE = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#d6456f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+const sol = '<ellipse cx="70" cy="110" rx="48" ry="7" fill="#d6456f22"/>';
+const DESSINS = {
+  notes: `<svg viewBox="0 0 140 120">${sol}<rect x="34" y="18" width="72" height="84" rx="10" fill="var(--postit2)" stroke="#f5c96b" stroke-width="3" transform="rotate(-6 70 60)"/><path d="M50 46h40M50 60h40M50 74h24" stroke="#e0b44f" stroke-width="4" stroke-linecap="round" transform="rotate(-6 70 60)"/><text x="104" y="26" font-size="20" fill="#ff8a65">♥</text></svg>`,
+  restos: `<svg viewBox="0 0 140 120">${sol}<circle cx="70" cy="66" r="38" fill="var(--carte)" stroke="#f3c9d4" stroke-width="3"/><circle cx="70" cy="66" r="24" fill="none" stroke="#f3c9d4" stroke-width="2"/><path d="M20 30v22a6 6 0 0 0 12 0V30M26 58v44M114 30c-7 7-7 24 0 30v42" stroke="#d6456f" stroke-width="4" stroke-linecap="round" fill="none"/><text x="62" y="74" font-size="20" fill="#ff8a65">♥</text></svg>`,
+  films: `<svg viewBox="0 0 140 120">${sol}<rect x="26" y="38" width="88" height="64" rx="12" fill="var(--carte)" stroke="#f3c9d4" stroke-width="3"/><path d="M60 56v28l24-14z" fill="#d6456f"/><path d="M38 38l14-18M66 38l14-18M94 38l10-13" stroke="#f3c9d4" stroke-width="3" stroke-linecap="round"/><text x="108" y="28" font-size="20" fill="#ff8a65">♥</text></svg>`,
+  envies: `<svg viewBox="0 0 140 120">${sol}<path d="M70 14l12 26 28 3-21 19 6 28-25-14-25 14 6-28-21-19 28-3z" fill="#ffd9a8" stroke="#f5a524" stroke-width="3" stroke-linejoin="round"/><text x="62" y="68" font-size="20" fill="#d6456f">♥</text></svg>`,
+};
+
 // Pour ajouter une rubrique (séries, voyages…) : une entrée ici + son nom dans firestore.rules.
 const RUBRIQUES = {
-  notes:  { nom: "Notes",   icone: "📝", champs: [["titre", "Titre"], ["texte", "Texte", "textarea"]] },
-  restos: { nom: "Restos",  icone: "🍽️", notes: true, champs: [["titre", "Nom du resto"], ["details", "Lieu"], ["commentaire", "Commentaire", "textarea"]] },
-  films:  { nom: "Films",   icone: "🎬", notes: true, champs: [["titre", "Titre du film"], ["details", "Année, plateforme, ciné…"], ["commentaire", "Commentaire", "textarea"]] },
-  envies: { nom: "À faire", icone: "✨", coche: true, champs: [["titre", "On veut…"]] },
+  notes:  { nom: "Notes", titre: "Nos notes", champs: [["titre", "Titre"], ["texte", "Texte", "textarea"]],
+            nouveau: "Nouvelle note", vide: ["Pas encore de note", "Codes, idées cadeaux, listes de courses… tout ce qu'on veut garder à deux.", "Écrire une note"] },
+  restos: { nom: "Restos", titre: "Nos restos", notes: true, champs: [["titre", "Nom du resto"], ["details", "Lieu"], ["commentaire", "Commentaire", "textarea"]],
+            nouveau: "Nouveau resto", vide: ["Aucun resto pour l'instant", "Ajoutez le prochain resto à tester, et notez-le chacun après.", "Ajouter un resto"] },
+  films:  { nom: "Films", titre: "Nos films", notes: true, champs: [["titre", "Titre du film"], ["details", "Année, plateforme, ciné…"], ["commentaire", "Commentaire", "textarea"]],
+            nouveau: "Nouveau film", vide: ["Aucun film pour l'instant", "Ajoutez le prochain film à voir ensemble, et notez-le après la séance.", "Ajouter un film"] },
+  envies: { nom: "À faire", titre: "À faire", coche: true, champs: [["titre", "On veut…"]],
+            nouveau: "Nouvelle envie", vide: ["La liste est vide", "Patinoire, week-end, recette à tester… notez tout ce que vous voulez faire ensemble.", "Ajouter une envie"] },
 };
 
 const $ = (s) => document.querySelector(s);
@@ -21,6 +42,8 @@ function el(tag, attrs = {}, ...enfants) {
   n.append(...enfants.filter((e) => e !== null && e !== undefined));
   return n;
 }
+// Pour les dessins fixes ci-dessus uniquement (jamais pour un texte tapé par vous).
+const dessin = (svg, attrs = {}) => Object.assign(el("span", attrs), { innerHTML: svg });
 
 function toast(message) {
   const t = $("#toast");
@@ -33,57 +56,186 @@ function toast(message) {
 // Pas de "await" sur les écritures : hors ligne, la promesse n'aboutit qu'au retour du réseau.
 const ecrire = (promesse) => promesse.catch((e) => toast("Échec de l'enregistrement : " + (e.code || e.message)));
 
-const etoiles = (n) => (n ? "★".repeat(n) + "☆".repeat(5 - n) : "pas encore noté");
 const prenom = (uid) => membres[uid] || (uid === moi.uid ? "Moi" : "L'autre");
+const initiale = (uid) => prenom(uid).charAt(0).toUpperCase();
+// Une couleur fixe par personne : bleu pour l'un, rose pour l'autre.
+function couleur(uid) {
+  const tous = [...new Set([moi.uid, ...Object.keys(membres)])].sort();
+  return ["#5b7cfa", "#d6456f", "#2f9e6b"][Math.max(0, tous.indexOf(uid)) % 3];
+}
+const avatar = (uid) => el("i", { className: "avatar", textContent: initiale(uid), title: prenom(uid), style: `background:${couleur(uid)}` });
 
-function carte(col, item) {
+// Une couleur de vignette qui dépend du titre (toujours la même pour un même titre).
+const TEINTES = [["#ff9a8b", "#d6456f"], ["#f6c26b", "#c2410c"], ["#9bb5ff", "#5b7cfa"], ["#8fd3a8", "#2f9e6b"], ["#c8b6ff", "#7950f2"], ["#ffb38a", "#e8590c"]];
+const hache = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+function etoiles(n) {
+  const s = el("span", { className: "etoiles", ariaLabel: n + " sur 5" }, "★".repeat(n));
+  if (n < 5) s.append(el("em", { textContent: "★".repeat(5 - n) }));
+  return s;
+}
+
+function dateCourte(ms) {
+  if (!ms) return "";
+  const jours = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5);
+  if (jours <= 0) return "aujourd'hui";
+  if (jours === 1) return "hier";
+  if (jours < 7) return new Date(ms).toLocaleDateString("fr-FR", { weekday: "long" });
+  return new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+// Petits cœurs qui s'envolent depuis un élément.
+function coeurs(depuis) {
+  const r = depuis.getBoundingClientRect();
+  for (let i = 0; i < 5; i++) {
+    const c = el("i", { className: "coeur", textContent: "♥" });
+    c.style.cssText = `left:${r.left + r.width / 2 - 6}px;top:${r.top}px;--x:${(i - 2) * 14}px;animation-delay:${i * 60}ms`;
+    document.body.append(c);
+    setTimeout(() => c.remove(), 1400);
+  }
+}
+
+function carte(col, item, index) {
   const r = RUBRIQUES[col];
+  const ouvrir = () => ouvrirFiche(col, item);
+
   if (r.coche) {
-    const caseACocher = el("input", { type: "checkbox", checked: !!item.fait, ariaLabel: "Fait" });
-    caseACocher.onchange = () => ecrire(store.modifier(col, item.id, { fait: caseACocher.checked }));
+    const caseACocher = el("button", { type: "button", className: "case", ariaLabel: item.fait ? "Marquer à faire" : "Marquer fait" });
+    caseACocher.innerHTML = COCHE;
+    caseACocher.onclick = () => {
+      if (!item.fait) { coeurs(caseACocher); caseACocher.classList.add("pop"); }
+      ecrire(store.modifier(col, item.id, { fait: !item.fait }));
+    };
     return el("div", { className: "carte ligne" + (item.fait ? " fait" : "") },
-      caseACocher, el("button", { type: "button", textContent: item.titre, onclick: () => ouvrirFiche(col, item) }));
+      caseACocher, el("button", { type: "button", className: "titre", textContent: item.titre, onclick: ouvrir }));
   }
-  const c = el("button", { type: "button", className: "carte", onclick: () => ouvrirFiche(col, item) },
-    el("h2", { textContent: item.titre }));
-  if (item.details) c.append(el("div", { className: "sous", textContent: item.details }));
-  const texte = item.texte || item.commentaire;
-  if (texte) c.append(el("div", { className: "sous apercu", textContent: texte }));
-  if (r.notes) {
-    const uids = new Set([moi.uid, ...Object.keys(membres), ...Object.keys(item.ratings || {})]);
-    for (const uid of uids) {
-      c.append(el("div", { className: "note" },
-        el("span", { textContent: prenom(uid) }),
-        el("span", { className: "etoiles", textContent: etoiles(item.ratings?.[uid]) })));
-    }
+
+  if (!r.notes) { // Notes : post-it de couleur
+    const c = el("button", { type: "button", className: "carte postit", onclick: ouvrir, style: `background:var(--postit${(index % 4) + 1})` },
+      el("h2", { textContent: item.titre }));
+    if (item.texte) c.append(el("div", { className: "sous apercu", textContent: item.texte }));
+    const par = el("div", { className: "par" });
+    if (item.auteur) par.append(avatar(item.auteur), prenom(item.auteur) + " · ");
+    par.append(dateCourte(item.cree));
+    c.append(par);
+    return c;
   }
+
+  // Films et restos
+  const [c1, c2] = TEINTES[hache(item.titre) % TEINTES.length];
+  const notes = item.ratings || {};
+  const valeurs = Object.values(notes).filter(Boolean);
+  let badge = null;
+  if (!notes[moi.uid] && valeurs.length) badge = el("span", { className: "badge toi", textContent: "à toi !" });
+  else if (valeurs.length) {
+    const moyenne = valeurs.reduce((a, b) => a + b, 0) / valeurs.length;
+    badge = el("span", { className: "badge", textContent: (Math.round(moyenne * 2) / 2).toLocaleString("fr-FR") + " ★" });
+  }
+  const c = el("button", { type: "button", className: "carte notee", onclick: ouvrir },
+    el("span", { className: "vignette", textContent: item.titre.charAt(0).toUpperCase(), style: `background:linear-gradient(160deg,${c1},${c2})` }),
+    el("h2", { textContent: item.titre }),
+    badge || el("span"),
+    el("div", { className: "sous", textContent: item.details || item.commentaire || "" }));
+  const ligne = el("div", { className: "notes" });
+  const uids = new Set([moi.uid, ...Object.keys(membres), ...Object.keys(notes)]);
+  for (const uid of uids) {
+    ligne.append(el("span", {}, avatar(uid), notes[uid] ? etoiles(notes[uid]) : el("span", { className: "sous", textContent: "pas encore noté" })));
+  }
+  c.append(ligne);
   return c;
 }
 
-function afficher() {
+function afficher(animer = false) {
   const r = RUBRIQUES[onglet];
-  $("#titre").textContent = r.nom;
-  $("#btn-profil").textContent = "👤 " + prenom(moi.uid);
-  $("#onglets").replaceChildren(...Object.entries(RUBRIQUES).map(([cle, { nom, icone }]) =>
-    el("button", { type: "button", className: cle === onglet ? "actif" : "", onclick: () => { onglet = cle; afficher(); } },
-      el("span", { textContent: icone }), nom)));
+  $("#titre").textContent = r.titre;
+  const profil = $("#btn-profil");
+  profil.textContent = initiale(moi.uid);
+  profil.style.background = couleur(moi.uid);
+  profil.ariaLabel = "Profil";
+  $("#onglets").replaceChildren(...Object.entries(RUBRIQUES).map(([cle, { nom }]) => {
+    const b = el("button", { type: "button", className: cle === onglet ? "actif" : "",
+      onclick: () => { if (cle !== onglet) { onglet = cle; scrollTo(0, 0); afficher(true); } } });
+    b.innerHTML = ICONES[cle];
+    b.append(nom);
+    return b;
+  }));
   // Non faits d'abord, puis les plus récents.
   const items = [...(donnees[onglet] || [])].sort((a, b) => (!!a.fait - !!b.fait) || b.cree - a.cree);
-  $("#liste").replaceChildren(...(items.length
-    ? items.map((i) => carte(onglet, i))
-    : [el("p", { className: "vide", textContent: "Rien ici pour l'instant. Ajoutez avec le bouton +" })]));
+
+  const prog = $("#progression");
+  prog.hidden = !r.coche || !items.length;
+  if (!prog.hidden) {
+    const faits = items.filter((i) => i.fait).length;
+    const barre = el("div", { className: "barre" }, el("i", { style: `width:${(faits / items.length) * 100}%` }));
+    prog.replaceChildren(el("span", { textContent: `${faits} sur ${items.length} fait${faits > 1 ? "s" : ""}${faits && faits === items.length ? ", bravo vous deux ♥" : ""}` }), barre);
+  }
+
+  const liste = $("#liste");
+  liste.classList.toggle("anim", animer);
+  const [titreVide, texteVide, boutonVide] = r.vide;
+  liste.replaceChildren(...(items.length
+    ? items.map((i, n) => carte(onglet, i, n))
+    : [el("div", { className: "vide" }, dessin(DESSINS[onglet]), el("b", { textContent: titreVide }),
+        el("p", { textContent: texteVide }),
+        el("button", { type: "button", className: "principal", textContent: boutonVide, onclick: () => ouvrirFiche(onglet) }))]));
+}
+
+// ---------- Fiche qui glisse du bas ----------
+const fiche = $("#fiche");
+const formFiche = $("#form-fiche");
+const fermerFiche = () => fiche.close();
+fiche.addEventListener("click", (e) => { if (e.target === fiche) fermerFiche(); }); // toucher le fond grisé ferme
+
+function poignee() {
+  // On peut tirer la fiche vers le bas pour la fermer.
+  const zone = el("div", { className: "zone-poignee" }, el("div", { className: "poignee" }));
+  let depart = null;
+  zone.onpointerdown = (e) => { depart = e.clientY; zone.setPointerCapture(e.pointerId); formFiche.style.transition = "none"; };
+  zone.onpointermove = (e) => { if (depart !== null) formFiche.style.transform = `translateY(${Math.max(0, e.clientY - depart)}px)`; };
+  zone.onpointerup = zone.onpointercancel = (e) => {
+    if (depart === null) return;
+    const descente = e.clientY - depart;
+    depart = null;
+    formFiche.style.transition = "";
+    formFiche.style.transform = "";
+    if (descente > 90) fermerFiche();
+  };
+  return zone;
+}
+
+function ouvrirFeuille(contenu, onsubmit) {
+  formFiche.replaceChildren(poignee(), ...contenu);
+  formFiche.onsubmit = (e) => { e.preventDefault(); onsubmit(); };
+  formFiche.style.transform = "";
+  fiche.showModal();
+}
+
+// Petite fenêtre au centre. Renvoie une promesse : true si on confirme.
+function demander({ titre, texte, oui, non = "Annuler" }) {
+  const alerte = $("#alerte");
+  return new Promise((ok) => {
+    const fin = (rep) => { alerte.close(); ok(rep); };
+    $("#form-alerte").replaceChildren(
+      dessin(POUBELLE, { className: "icone-ronde" }),
+      el("h3", { textContent: titre }),
+      el("p", { textContent: texte }),
+      el("div", { className: "actions" },
+        el("button", { type: "button", textContent: non, onclick: () => fin(false) }),
+        el("button", { type: "button", className: "danger", textContent: oui, onclick: () => fin(true) })));
+    alerte.oncancel = () => ok(false);
+    alerte.showModal();
+  });
 }
 
 function ouvrirFiche(col, item) {
   const r = RUBRIQUES[col];
-  const form = $("#form-fiche");
   const saisies = {};
   const ancienneNote = item?.ratings?.[moi.uid] || 0;
   let note = ancienneNote;
 
   const champs = r.champs.map(([cle, libelle, type]) => {
     const s = el(type === "textarea" ? "textarea" : "input", { value: item?.[cle] || "", required: cle === "titre" });
-    if (type === "textarea") s.rows = col === "notes" ? 10 : 3;
+    if (type === "textarea") s.rows = col === "notes" ? 9 : 3;
     saisies[cle] = s;
     return el("label", {}, libelle, s);
   });
@@ -92,27 +244,29 @@ function ouvrirFiche(col, item) {
   if (r.notes) {
     const choix = el("div", { className: "choix" });
     const dessiner = () => choix.replaceChildren(...[1, 2, 3, 4, 5].map((n) =>
-      el("button", { type: "button", textContent: n <= note ? "★" : "☆", ariaLabel: n + " étoiles",
+      el("button", { type: "button", textContent: "★", className: n <= note ? "" : "eteinte", ariaLabel: n + " étoiles",
         onclick: () => { note = note === n ? 0 : n; dessiner(); } })));
     dessiner();
-    blocNote = el("div", {}, el("div", { className: "sous", textContent: "Ma note" }), choix);
+    blocNote = el("label", {}, "Ma note", choix);
   }
 
-  const fermer = () => $("#fiche").close();
-  const actions = el("div", { className: "actions" });
+  // Fiche existante : on ne met pas le curseur dans un champ, pour ne pas ouvrir le clavier.
+  const entete = el("h3", { textContent: item ? item.titre : r.nouveau, tabIndex: -1, autofocus: !!item });
+  const contenu = [entete, ...champs];
+  if (blocNote) contenu.push(blocNote);
+  contenu.push(el("div", { className: "actions" },
+    el("button", { type: "button", textContent: "Annuler", onclick: fermerFiche }),
+    el("button", { className: "principal", textContent: item ? "Enregistrer" : "Ajouter" })));
   if (item) {
-    actions.append(el("button", { type: "button", className: "supprimer", textContent: "Supprimer", onclick: () => {
-      if (!confirm(`Supprimer « ${item.titre} » pour vous deux ?`)) return;
+    contenu.push(el("button", { type: "button", className: "supprimer", textContent: "Supprimer", onclick: async () => {
+      const ok = await demander({ titre: `Supprimer « ${item.titre} » ?`, texte: "Ça disparaîtra aussi chez l'autre.", oui: "Supprimer", non: "Garder" });
+      if (!ok) return;
       ecrire(store.supprimer(col, item.id));
-      fermer();
+      fermerFiche();
     } }));
   }
-  actions.append(el("button", { type: "button", textContent: "Annuler", onclick: fermer }),
-    el("button", { className: "principal", textContent: "Enregistrer" }));
 
-  form.replaceChildren(...champs, ...(blocNote ? [blocNote] : []), actions);
-  form.onsubmit = (e) => {
-    e.preventDefault();
+  ouvrirFeuille(contenu, () => {
     const valeurs = Object.fromEntries(Object.entries(saisies).map(([k, s]) => [k, s.value.trim()]));
     if (!valeurs.titre) return toast("Il faut un titre.");
     if (item) {
@@ -125,11 +279,30 @@ function ouvrirFiche(col, item) {
       const doc = { ...valeurs, cree: Date.now() };
       if (r.notes) doc.ratings = note ? { [moi.uid]: note } : {};
       if (r.coche) doc.fait = false;
+      if (col === "notes") doc.auteur = moi.uid;
       ecrire(store.creer(col, doc));
     }
-    fermer();
-  };
-  $("#fiche").showModal();
+    fermerFiche();
+  });
+}
+
+function ouvrirProfil() {
+  const nom = el("input", { value: membres[moi.uid] || "", maxLength: 30, placeholder: "Ton prénom" });
+  const uids = [...new Set([moi.uid, ...Object.keys(membres)])].sort();
+  const couple = el("div", { className: "couple" }, ...uids.map((uid) =>
+    el("div", { className: uid === moi.uid ? "moi" : "" }, avatar(uid), prenom(uid))));
+  ouvrirFeuille([
+    el("h3", { textContent: "C'est qui ?" }), couple, el("label", {}, "Ton prénom", nom),
+    el("div", { className: "actions", style: "grid-template-columns:1fr 1fr" },
+      el("button", { type: "button", textContent: "Déconnexion", onclick: async () => {
+        fermerFiche();
+        if (await demander({ titre: "Se déconnecter ?", texte: "Il faudra remettre ton e-mail et ton mot de passe.", oui: "Déconnexion" })) store.deconnecter();
+      } }),
+      el("button", { className: "principal", textContent: "Enregistrer" })),
+  ], () => {
+    if (nom.value.trim()) ecrire(store.ecrireMembre(moi.uid, nom.value.trim().slice(0, 30)));
+    fermerFiche();
+  });
 }
 
 function montrer(id) {
@@ -140,25 +313,23 @@ function demarrer(utilisateur) {
   ecoutes.forEach((stop) => stop());
   ecoutes = []; donnees = {}; membres = {};
   moi = utilisateur;
-  $("#fiche").close();
+  fiche.close();
   if (!moi) return montrer("connexion");
   const erreur = (e) => toast(e.code === "permission-denied"
     ? "Accès refusé : vérifie les UID dans les règles Firestore." : "Erreur : " + e.code);
   for (const col of Object.keys(RUBRIQUES))
-    ecoutes.push(store.ecouter(col, (items) => { donnees[col] = items; afficher(); }, erreur));
+    ecoutes.push(store.ecouter(col, (items) => {
+      const premier = !donnees[col];
+      donnees[col] = items;
+      afficher(premier && col === onglet);
+    }, erreur));
   ecoutes.push(store.ecouter("membres", (l) => { membres = Object.fromEntries(l.map((m) => [m.id, m.nom])); afficher(); }, erreur));
   montrer("app");
   afficher();
 }
 
 $("#ajouter").onclick = () => ouvrirFiche(onglet);
-
-$("#btn-profil").onclick = () => {
-  const nom = prompt("Ton prénom (laisse vide pour te déconnecter) :", membres[moi.uid] || "");
-  if (nom === null) return;
-  if (nom.trim()) ecrire(store.ecrireMembre(moi.uid, nom.trim().slice(0, 30)));
-  else if (confirm("Se déconnecter ?")) store.deconnecter();
-};
+$("#btn-profil").onclick = ouvrirProfil;
 
 $("#connexion").onsubmit = async (e) => {
   e.preventDefault();
