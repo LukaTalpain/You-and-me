@@ -21,10 +21,10 @@ const DESSINS = {
 const RUBRIQUES = {
   notes:  { nom: "Notes", titre: "Nos notes", champs: [["titre", "Titre"], ["texte", "Texte", "textarea"]],
             nouveau: "Nouvelle note", vide: ["Pas encore de note", "Codes, idées cadeaux, listes de courses… tout ce qu'on veut garder à deux.", "Écrire une note"] },
-  restos: { nom: "Restos", titre: "Nos restos", notes: true, champs: [["titre", "Nom du resto"], ["details", "Lieu"], ["commentaire", "Commentaire", "textarea"]],
+  restos: { nom: "Restos", titre: "Nos restos", notes: true, filtres: ["À tester", "Testés"], champs: [["titre", "Nom du resto"], ["details", "Lieu"], ["commentaire", "Commentaire", "textarea"]],
             nouveau: "Nouveau resto", vide: ["Aucun resto pour l'instant", "Ajoutez le prochain resto à tester, et notez-le chacun après.", "Ajouter un resto"] },
-  films:  { nom: "Films", titre: "Nos films", notes: true, champs: [["titre", "Titre du film"], ["details", "Année, plateforme, ciné…"], ["commentaire", "Commentaire", "textarea"]],
-            nouveau: "Nouveau film", vide: ["Aucun film pour l'instant", "Ajoutez le prochain film à voir ensemble, et notez-le après la séance.", "Ajouter un film"] },
+  films:  { nom: "Films", titre: "Films & séries", notes: true, filtres: ["À voir", "Vus"], champs: [["titre", "Titre du film ou de la série"], ["details", "Année, plateforme, ciné…"], ["commentaire", "Commentaire", "textarea"]],
+            nouveau: "Nouveau film", vide: ["Aucun film ni série pour l'instant", "Ajoutez le prochain film ou la prochaine série à voir ensemble, et notez-les après.", "Ajouter un film"] },
   envies: { nom: "À faire", titre: "À faire", coche: true, champs: [["titre", "On veut…"]],
             nouveau: "Nouvelle envie", vide: ["La liste est vide", "Patinoire, week-end, recette à tester… notez tout ce que vous voulez faire ensemble.", "Ajouter une envie"] },
 };
@@ -35,6 +35,28 @@ let onglet = "notes";
 let donnees = {};        // { rubrique: [éléments] }
 let membres = {};        // { uid: prénom }
 let ecoutes = [];        // fonctions de désabonnement
+let filtre = {};         // { rubrique: 0 = Tous, 1 = À voir / À tester, 2 = Vus / Testés }
+// Vu / testé = au moins un de vous deux a mis une note.
+const estVu = (item) => Object.values(item.ratings || {}).some(Boolean);
+
+// « Nouveau » : ce que l'autre a ajouté depuis ta dernière visite de la rubrique.
+// La date de dernière visite est gardée sur le téléphone (une par rubrique).
+let derniereVisite = {};
+const cleVisite = (col) => `nous2-vu-${moi.uid}-${col}`;
+function chargerVisites() {
+  derniereVisite = {};
+  for (const col of Object.keys(RUBRIQUES)) {
+    let v = Number(localStorage.getItem(cleVisite(col)));
+    if (!v) { v = Date.now(); localStorage.setItem(cleVisite(col), v); } // premier lancement : rien de « nouveau »
+    derniereVisite[col] = v;
+  }
+}
+function marquerVu(col) {
+  if (!moi) return;
+  derniereVisite[col] = Date.now();
+  localStorage.setItem(cleVisite(col), derniereVisite[col]);
+}
+const estNouveau = (col, item) => item.auteur && item.auteur !== moi.uid && item.cree > derniereVisite[col];
 
 // Crée un élément. Le texte passe par textContent : rien n'est interprété comme du HTML.
 function el(tag, attrs = {}, ...enfants) {
@@ -96,6 +118,15 @@ function coeurs(depuis) {
 }
 
 function carte(col, item, index) {
+  const c = carteSansBadge(col, item, index);
+  if (estNouveau(col, item)) {
+    c.classList.add("nouvelle");
+    c.append(el("span", { className: "nouveau", textContent: "nouveau" }));
+  }
+  return c;
+}
+
+function carteSansBadge(col, item, index) {
   const r = RUBRIQUES[col];
   const ouvrir = () => ouvrirFiche(col, item);
 
@@ -154,9 +185,10 @@ function afficher(animer = false) {
   profil.ariaLabel = "Profil";
   $("#onglets").replaceChildren(...Object.entries(RUBRIQUES).map(([cle, { nom }]) => {
     const b = el("button", { type: "button", className: cle === onglet ? "actif" : "",
-      onclick: () => { if (cle !== onglet) { onglet = cle; scrollTo(0, 0); afficher(true); } } });
+      onclick: () => { if (cle !== onglet) { marquerVu(onglet); onglet = cle; scrollTo(0, 0); afficher(true); } } });
     b.innerHTML = ICONES[cle];
     b.append(nom);
+    if (cle !== onglet && (donnees[cle] || []).some((i) => estNouveau(cle, i))) b.append(el("i", { className: "point", ariaLabel: "nouveau" }));
     return b;
   }));
   // Non faits d'abord, puis les plus récents.
@@ -170,11 +202,26 @@ function afficher(animer = false) {
     prog.replaceChildren(el("span", { textContent: `${faits} sur ${items.length} fait${faits > 1 ? "s" : ""}${faits && faits === items.length ? ", bravo vous deux ♥" : ""}` }), barre);
   }
 
+  const barreFiltres = $("#filtres");
+  barreFiltres.hidden = !r.filtres || !items.length;
+  let visibles = items;
+  if (!barreFiltres.hidden) {
+    const choisi = filtre[onglet] || 0;
+    const groupes = [items, items.filter((i) => !estVu(i)), items.filter(estVu)];
+    visibles = groupes[choisi];
+    barreFiltres.replaceChildren(...["Tous", ...r.filtres].map((nom, n) =>
+      el("button", { type: "button", className: n === choisi ? "actif" : "", ariaPressed: String(n === choisi),
+        onclick: () => { filtre[onglet] = n; afficher(true); } },
+        nom, el("span", { className: "compte", textContent: groupes[n].length }))));
+    barreFiltres.style.setProperty("--pos", choisi);
+  }
+
   const liste = $("#liste");
   liste.classList.toggle("anim", animer);
   const [titreVide, texteVide, boutonVide] = r.vide;
+  const rienIci = el("p", { className: "rien", textContent: (filtre[onglet] === 1 ? "Tout est noté, bravo !" : "Rien de noté pour l'instant.") });
   liste.replaceChildren(...(items.length
-    ? items.map((i, n) => carte(onglet, i, n))
+    ? (visibles.length ? visibles.map((i, n) => carte(onglet, i, n)) : [rienIci])
     : [el("div", { className: "vide" }, dessin(DESSINS[onglet]), el("b", { textContent: titreVide }),
         el("p", { textContent: texteVide }),
         el("button", { type: "button", className: "principal", textContent: boutonVide, onclick: () => ouvrirFiche(onglet) }))]));
@@ -186,27 +233,66 @@ const formFiche = $("#form-fiche");
 const fermerFiche = () => fiche.close();
 fiche.addEventListener("click", (e) => { if (e.target === fiche) fermerFiche(); }); // toucher le fond grisé ferme
 
-function poignee() {
-  // On peut tirer la fiche vers le bas pour la fermer.
-  const zone = el("div", { className: "zone-poignee" }, el("div", { className: "poignee" }));
-  let depart = null;
-  zone.onpointerdown = (e) => { depart = e.clientY; zone.setPointerCapture(e.pointerId); formFiche.style.transition = "none"; };
-  zone.onpointermove = (e) => { if (depart !== null) formFiche.style.transform = `translateY(${Math.max(0, e.clientY - depart)}px)`; };
-  zone.onpointerup = zone.onpointercancel = (e) => {
+// Glisser la fiche vers le bas pour la fermer, comme sur iPhone.
+// Ça marche depuis n'importe où sur la fiche, tant qu'elle est tout en haut de son défilement.
+const poignee = () => el("div", { className: "zone-poignee" }, el("div", { className: "poignee" }));
+{
+  let depart = null, decalage = 0, enCours = false, debut = 0;
+  const suivre = (y) => {
+    decalage = Math.max(0, y - depart);
+    formFiche.style.transform = `translateY(${decalage}px)`;
+    fiche.style.setProperty("--fond-opacite", String(Math.max(0, 1 - decalage / 400)));
+  };
+  const lacher = () => {
     if (depart === null) return;
-    const descente = e.clientY - depart;
+    const rapide = decalage > 40 && decalage / (Date.now() - debut) > 0.6;
     depart = null;
     formFiche.style.transition = "";
-    formFiche.style.transform = "";
-    if (descente > 90) fermerFiche();
+    if (enCours && (decalage > 110 || rapide)) {
+      formFiche.style.transform = "translateY(110%)";
+      setTimeout(fermerFiche, 200);
+    } else {
+      formFiche.style.transform = "";
+      fiche.style.removeProperty("--fond-opacite");
+    }
+    enCours = false;
   };
-  return zone;
+  // Doigt (iPhone)
+  formFiche.addEventListener("touchstart", (e) => {
+    const zoneTexte = e.target.closest("textarea");
+    if (formFiche.scrollTop > 0 || (zoneTexte && zoneTexte.scrollTop > 0)) return;
+    depart = e.touches[0].clientY; decalage = 0; enCours = false; debut = Date.now();
+  }, { passive: true });
+  formFiche.addEventListener("touchmove", (e) => {
+    if (depart === null) return;
+    const dy = e.touches[0].clientY - depart;
+    if (!enCours) {
+      if (dy < -4) { depart = null; return; }    // on fait défiler vers le haut : pas de glissement
+      if (dy < 8) return;
+      enCours = true; formFiche.style.transition = "none";
+      document.activeElement?.blur?.();          // range le clavier
+    }
+    e.preventDefault();
+    suivre(e.touches[0].clientY);
+  }, { passive: false });
+  formFiche.addEventListener("touchend", lacher);
+  formFiche.addEventListener("touchcancel", lacher);
+  // Souris (ordinateur) : seulement par la petite barre du haut
+  formFiche.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || !e.target.closest(".zone-poignee")) return;
+    depart = e.clientY; decalage = 0; enCours = true; debut = Date.now();
+    formFiche.style.transition = "none";
+    formFiche.setPointerCapture(e.pointerId);
+  });
+  formFiche.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && depart !== null) suivre(e.clientY); });
+  formFiche.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") lacher(); });
 }
 
 function ouvrirFeuille(contenu, onsubmit) {
   formFiche.replaceChildren(poignee(), ...contenu);
   formFiche.onsubmit = (e) => { e.preventDefault(); onsubmit(); };
   formFiche.style.transform = "";
+  fiche.style.removeProperty("--fond-opacite");
   fiche.showModal();
 }
 
@@ -279,7 +365,7 @@ function ouvrirFiche(col, item) {
       const doc = { ...valeurs, cree: Date.now() };
       if (r.notes) doc.ratings = note ? { [moi.uid]: note } : {};
       if (r.coche) doc.fait = false;
-      if (col === "notes") doc.auteur = moi.uid;
+      doc.auteur = moi.uid;
       ecrire(store.creer(col, doc));
     }
     fermerFiche();
@@ -324,9 +410,13 @@ function demarrer(utilisateur) {
       afficher(premier && col === onglet);
     }, erreur));
   ecoutes.push(store.ecouter("membres", (l) => { membres = Object.fromEntries(l.map((m) => [m.id, m.nom])); afficher(); }, erreur));
+  chargerVisites();
   montrer("app");
   afficher();
 }
+
+// Quand on quitte l'app, la rubrique ouverte compte comme vue.
+document.addEventListener("visibilitychange", () => { if (document.hidden) marquerVu(onglet); });
 
 $("#ajouter").onclick = () => ouvrirFiche(onglet);
 $("#btn-profil").onclick = ouvrirProfil;
