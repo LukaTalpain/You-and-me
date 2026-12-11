@@ -1183,8 +1183,31 @@ repas.init({ el, avatar, prenom, toast, ecrire, ouvrirFeuille, fermerFiche, jour
   restosAvecTag: (t) => (donnees.restos || []).filter((r) => (r.tags || []).includes(t)).map((r) => r.titre),
   rafraichir: () => { if (moi) afficher(); },
 });
-setInterval(() => { if (moi) repas.suivre(); }, 60000);   // nouveau vote après minuit
-document.addEventListener("visibilitychange", () => { if (!document.hidden && moi) repas.suivre(); });
+// Passage au nouveau jour (heure de Paris) quand l'app reste ouverte : le bouton « je t'aime » revient,
+// le vote du repas repart à zéro. Réveil pile à minuit, plus une vérification toutes les 15 s
+// et au retour de l'app au premier plan (l'iPhone met les minuteurs en pause quand l'app est en arrière-plan).
+function nouveauJour() {
+  if (!moi) return;
+  coeur.suivreJour();
+  repas.suivre();
+  afficher();
+}
+function reveilMinuit() {
+  // Combien de millisecondes jusqu'à minuit à Paris.
+  const [h, m, sec] = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour12: false }).split(":").map(Number);
+  const reste = ((24 - h) * 3600 - m * 60 - sec) * 1000 - (Date.now() % 1000) + 300;
+  clearTimeout(reveilMinuit.minuteur);
+  reveilMinuit.minuteur = setTimeout(() => { nouveauJour(); reveilMinuit(); }, Math.max(1000, reste));
+}
+reveilMinuit();
+let jourVu = coeur.jourParis();
+setInterval(() => { if (coeur.jourParis() !== jourVu) { jourVu = coeur.jourParis(); nouveauJour(); reveilMinuit(); } }, 15000);
+for (const ev of ["visibilitychange", "pageshow", "focus"]) addEventListener(ev, () => {
+  if (document.hidden) return;
+  if (coeur.jourParis() !== jourVu) { jourVu = coeur.jourParis(); nouveauJour(); }
+  else if (moi) repas.suivre();
+  reveilMinuit();
+});
 
 cadeaux.init({
   el, dessin, avatar, prenom, toast, ecrire, demander, ouvrirFeuille, fermerFiche, agrandir, DESSIN_CADEAU,
