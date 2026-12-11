@@ -27,7 +27,7 @@ export function arreter() { stop?.(); stop = null; jour = null; doc = {}; }
 
 const moiUid = () => c.moi().uid;
 const autreUid = () => Object.keys(doc).find((u) => u !== moiUid() && u !== "id") || c.autreUid();
-const toutesLesCuisines = () => [...new Set([...CUISINES, ...c.tags()])].sort((a, b) => a.localeCompare(b, "fr"));
+const toutesLesCuisines = () => [...new Set(c.tags())].sort((a, b) => a.localeCompare(b, "fr"));
 const noteDe = (v, cuisine) => (v?.notes?.[cuisine] ?? 1);
 
 // Résultat quand les deux ont voté.

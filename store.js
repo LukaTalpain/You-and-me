@@ -59,3 +59,4 @@ export const ecouterDoc = (col, id, cb, erreur) =>
   F.onSnapshot(F.doc(db, col, id), (d) => cb(d.exists() ? d.data() : {}), erreur);
 export const majChampJour = (col, id, uid, champs) =>
   F.setDoc(F.doc(db, col, id), { [uid]: champs === null ? F.deleteField() : champs }, { merge: true });
+export const ecrireDoc = (col, id, data) => F.setDoc(F.doc(db, col, id), data);
