@@ -119,7 +119,9 @@ export function afficher(liste, animer) {
       el("button", { type: "button", className: "retour", textContent: "‹ " + (parent ? parent.nom : "Toutes les idées"),
         onclick: () => { tableau = parent ? parent.id : null; scrollTo(0, 0); c.rafraichir(true); } }),
       el("h3", { textContent: "📌 " + actuel.nom }),
-      el("button", { type: "button", className: "gerer-tableau", ariaLabel: "Renommer ou supprimer le tableau", textContent: "•••", onclick: () => ficheTableau(p, actuel) })));
+      el("button", { type: "button", className: "gerer-tableau", ariaLabel: "Renommer ou supprimer le tableau", textContent: "•••", onclick: () => ficheTableau(p, actuel) }),
+      // Petit ＋ discret pour un sous-tableau (à la place de la grosse carte).
+      el("button", { type: "button", className: "petit-plus", textContent: "＋ sous-tableau", onclick: () => ficheTableau(p, null) })));
   }
 
   // Tableaux (et sous-tableaux) de ce niveau.
@@ -133,7 +135,7 @@ export function afficher(liste, animer) {
       couv, el("b", { textContent: t.nom }),
       el("span", { className: "sous", textContent: [`${dedans.length} idée${dedans.length > 1 ? "s" : ""}`, n ? `${n} sous-tableau${n > 1 ? "x" : ""}` : ""].filter(Boolean).join(" · ") })) };
   }).filter((x) => !vueAchetes || !x.vide).map((x) => x.carte);
-  if (!vueAchetes) cartesT.push(el("button", { type: "button", className: "carte tableau ajout", onclick: () => ficheTableau(p, null) },
+  if (!vueAchetes && !tableau) cartesT.push(el("button", { type: "button", className: "carte tableau ajout", onclick: () => ficheTableau(p, null) },
     el("span", { textContent: "＋" }), el("b", { textContent: tableau ? "Sous-tableau" : "Nouveau tableau" }), el("span", { className: "sous", textContent: "bijoux, vêtements…" })));
   const blocT = cartesT.length && !toutVoir ? [el("div", { className: "grille-tableaux" }, ...cartesT)] : [];
 

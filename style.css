@@ -505,3 +505,16 @@ dialog.grand[open] > div { animation: zoom .3s cubic-bezier(.2, .9, .3, 1.2); }
 .total-jetaime { display: flex; align-items: baseline; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--doux); }
 .total-jetaime b { font-size: 30px; background: var(--degrade); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .suggestion img { width: 46px; height: 69px; cursor: zoom-in; }
+
+/* Écrans : 4 onglets (Films / Animation / Séries / Jeux) */
+.filtres.quatre { grid-template-columns: repeat(4, 1fr); }
+.filtres.quatre::before { width: calc((100% - 6px) / 4); }
+.filtres.quatre button { font-size: 13px; padding-left: 2px; padding-right: 2px; }
+
+/* Cœur : horloge en direct et heures à la milliseconde */
+.horloge { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 800; letter-spacing: .5px; color: var(--accent); margin-top: -4px; }
+.heures-fines { white-space: pre-line; font-variant-numeric: tabular-nums; }
+.ecart { color: var(--accent); font-weight: 700; }
+
+/* Cadeaux : petit ＋ sous-tableau */
+.petit-plus { grid-column: 1 / 3; justify-self: start; padding: 2px 10px; border-radius: 99px; background: none; border: 1.5px dashed var(--bord); color: var(--accent); font-size: 12px; font-weight: 700; }

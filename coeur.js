@@ -23,6 +23,11 @@ try { appliquerTheme(localStorage.getItem("nous2-theme")); } catch { appliquerTh
 
 // La journée change à minuit, heure de Paris.
 export const jourParis = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date());
+// Heure d'un « je t'aime » : celle du serveur Firebase (la même pour les deux téléphones), sinon celle du téléphone.
+const quand = (v) => v?.ts?.toMillis?.() ?? v?.t;
+// Avec les secondes et millisecondes : « 22:13:05,123 ».
+const heureFine = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris" })
+  + "," + String(Math.floor(ms % 1000)).padStart(3, "0");
 const heure = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ");
 
 let c = null;              // outils fournis par app.js
@@ -45,7 +50,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && c?
 
 // Qui l'a dit en premier aujourd'hui (ou null).
 function premier() {
-  const l = Object.entries(aujourdhui).filter(([, v]) => v?.t).sort((x, y) => x[1].t - y[1].t);
+  const l = Object.entries(aujourdhui).filter(([, v]) => v?.t).sort((x, y) => quand(x[1]) - quand(y[1]));
   return l.length ? { uid: l[0][0], ...l[0][1] } : null;
 }
 
@@ -82,6 +87,20 @@ function pluie(depuis) {
   }
 }
 
+// Horloge en direct, avec les millisecondes (heure de Paris). Tourne seulement quand elle est à l'écran.
+let horlogeEnCours = false;
+function lancerHorloge() {
+  if (horlogeEnCours) return;
+  horlogeEnCours = true;
+  const tic = () => {
+    const h = document.querySelector(".horloge");
+    if (!h) { horlogeEnCours = false; return; }
+    if (!document.hidden) h.textContent = heureFine(Date.now());
+    requestAnimationFrame(tic);
+  };
+  requestAnimationFrame(tic);
+}
+
 export function afficher(liste) {
   const { el, moi, prenom, monTheme } = c;
   const moiUid = moi().uid;
@@ -93,12 +112,14 @@ export function afficher(liste) {
   const t = THEMES[themeDuJour(monTheme())];
 
   const date = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
-  const ecran = el("div", { className: "accueil" }, el("p", { className: "date", textContent: date.charAt(0).toUpperCase() + date.slice(1) }));
+  const ecran = el("div", { className: "accueil" }, el("p", { className: "date", textContent: date.charAt(0).toUpperCase() + date.slice(1) }),
+    el("p", { className: "horloge", textContent: heureFine(Date.now()) }));
+  lancerHorloge();
 
   if (!leMien) {
     if (lAutre) {
       ecran.append(el("h2", { textContent: `${nomAutre} t'a dit je t'aime ❤️` }),
-        el("p", { className: "sous", textContent: `à ${heure(lAutre.t)} · tu as son thème ${t.emoji} ${t.nom} jusqu'à minuit` }));
+        el("p", { className: "sous", textContent: `à ${heure(quand(lAutre))} · tu as son thème ${t.emoji} ${t.nom} jusqu'à minuit` }));
     } else {
       ecran.append(el("h2", { textContent: `Bonjour ${prenom(moiUid)}` }),
         el("span", { className: "bandeau", textContent: `Ton thème : ${t.emoji} ${t.nom}` }));
@@ -119,10 +140,16 @@ export function afficher(liste) {
     if (p?.uid === moiUid && !lAutre) ecran.append(el("span", { className: "bandeau", textContent: `${t.emoji} Ton thème pour ${nomAutre} aujourd'hui` }));
     const fait = el("div", { className: "gros-coeur fait" });
     fait.innerHTML = GRAND_COEUR;
-    fait.append(el("span", { textContent: "Dit à " + heure(leMien.t) }));
+    fait.append(el("span", { textContent: "Dit à " + heure(quand(leMien)) }));
     ecran.append(fait);
     const carte = el("div", { className: "carte message" }, autre ? c.avatar(autre) : el("span", { textContent: "💌" }));
-    if (lAutre) carte.append(el("div", {}, el("b", { textContent: `${nomAutre} te l'a dit aussi` }), el("span", { className: "sous", textContent: "à " + heure(lAutre.t) + (p?.uid === autre ? ", en premier 😉" : "") })));
+    if (lAutre) {
+      // Les deux heures à la milliseconde près, pour départager (idée de Chloé).
+      const ecart = Math.abs(quand(leMien) - quand(lAutre));
+      carte.append(el("div", {}, el("b", { textContent: `${nomAutre} te l'a dit aussi` + (p?.uid === autre ? ", en premier 😉" : "") }),
+        el("span", { className: "sous heures-fines", textContent: `${nomAutre} : ${heureFine(quand(lAutre))}\nToi : ${heureFine(quand(leMien))}` }),
+        el("small", { className: "ecart", textContent: ecart < 60000 ? `À ${(ecart / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} s près ! 😱` : "" })));
+    }
     else carte.append(el("div", {}, el("b", { textContent: `${nomAutre} ne te l'a pas encore dit` }), el("span", { className: "sous", textContent: p?.uid === moiUid ? "Ton thème lui est imposé jusqu'à minuit 😏" : "" })));
     ecran.append(carte);
   }
@@ -137,7 +164,7 @@ function compteur(moiUid, autre) {
   const { el, prenom, avatar } = c;
   const jours = {}, premiers = {};
   for (const d of tousLesJours) {
-    const l = Object.entries(d).filter(([k, v]) => k !== "id" && v?.t).sort((x, y) => x[1].t - y[1].t);
+    const l = Object.entries(d).filter(([k, v]) => k !== "id" && v?.t).sort((x, y) => quand(x[1]) - quand(y[1]));
     for (const [u] of l) jours[u] = (jours[u] || 0) + 1;
     if (l.length) premiers[l[0][0]] = (premiers[l[0][0]] || 0) + 1;
   }
