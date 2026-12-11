@@ -395,3 +395,47 @@ dialog.grand[open] > div { animation: zoom .3s cubic-bezier(.2, .9, .3, 1.2); }
 .grande-vignette .icone-resto { font-size: 44px; }
 .grande-vignette .notes { flex-direction: column; gap: 4px; }
 .grande-vignette .case-vu { grid-column: 2 / 4; }
+
+/* ---------- Notes d'envie (repas) ---------- */
+.bouton-repas { position: relative; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 20px; padding: 14px; color: #fff; background: var(--degrade); box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 30%, transparent); }
+.bouton-repas b { display: block; font-size: 17px; }
+.bouton-repas small { font-size: 13px; font-weight: 500; opacity: .92; }
+.icone-repas svg { width: 34px; height: 34px; display: block; }
+.point-repas { margin-left: auto; flex: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #ffffff55; }
+.repas { display: grid; gap: 10px; }
+.pastille-repas { justify-self: start; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--haut); padding: 4px 10px; border-radius: 99px; }
+.legende-envie { display: grid; grid-template-columns: 112px repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 11px; font-weight: 700; color: var(--doux); text-align: center; }
+.legende-envie span:first-child { grid-column: 2; }
+.ligne-envie { display: grid; grid-template-columns: 108px 1fr; gap: 4px; align-items: center; background: var(--champ); border-radius: 16px; padding: 6px 6px 6px 12px; }
+.ligne-envie b { font-size: 15px; text-transform: capitalize; }
+.notes-envie { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.notes-envie button { height: 36px; padding: 0; border-radius: 11px; background: var(--carte); color: var(--doux); font-weight: 800; }
+.notes-envie button.on { background: var(--degrade); color: #fff; }
+.qui-a-vote { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.qui { display: grid; justify-items: center; gap: 4px; background: var(--champ); border-radius: 18px; padding: 14px 6px; }
+.qui .avatar { width: 40px; height: 40px; font-size: 17px; }
+.fait-vote, .attend-vote { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 99px; }
+.fait-vote { background: #d9f5e3; color: #1f7a4f; }
+.attend-vote { background: var(--haut); color: var(--accent); }
+.classement { display: grid; gap: 8px; }
+.rang { display: flex; align-items: center; gap: 12px; text-align: left; font-size: 16px; text-transform: capitalize; padding: 12px 14px; border-radius: 16px; background: var(--champ); }
+.rang b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--carte); color: var(--doux); font-size: 14px; }
+.rang.on { background: var(--haut); font-weight: 700; }
+.rang.on b { background: var(--degrade); color: #fff; }
+.gagnante { display: grid; gap: 4px; padding: 18px; border-radius: 24px; color: #fff; background: var(--degrade); box-shadow: 0 14px 30px color-mix(in srgb, var(--accent) 35%, transparent); }
+.gagnante > span { font-size: 14px; font-weight: 700; opacity: .9; }
+.gagnante h2 { font-size: 38px; line-height: 1.05; text-transform: capitalize; }
+.gagnante div { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+.score-g { background: #ffffff33; padding: 3px 10px; border-radius: 99px; }
+.gagnante small { font-size: 12px; opacity: .9; }
+.libelle-classement { font-size: 15px; }
+.classement-final { display: grid; padding: 4px 12px; box-shadow: none; background: var(--champ); }
+.ligne-classement { display: grid; grid-template-columns: 20px 1fr auto 60px 18px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--bord); }
+.ligne-classement:last-child { border-bottom: 0; }
+.ligne-classement .place { font-size: 13px; font-weight: 800; color: var(--doux); }
+.ligne-classement .nom { font-weight: 600; text-transform: capitalize; }
+.ligne-classement small { color: var(--doux); font-size: 12px; }
+.ligne-classement b { text-align: right; }
+.barre-envie { height: 8px; border-radius: 9px; background: var(--carte); overflow: hidden; display: block; }
+.barre-envie i { display: block; height: 100%; background: var(--degrade); border-radius: 9px; }
+.ligne-classement.veto { opacity: .5; }
