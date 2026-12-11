@@ -1,6 +1,7 @@
 import * as store from "./store.js";
 import * as cadeaux from "./cadeaux.js";
 import * as tmdb from "./tmdb.js";
+import * as rawg from "./rawg.js";
 import * as coeur from "./coeur.js";
 import * as boite from "./boite.js";
 
@@ -473,6 +474,15 @@ function agrandir(item) {
   if (item.titre) corps.push(el("h3", { textContent: item.titre }));
   const sous = [item.annee, item.tmdbType ? (item.tmdbType === "tv" ? "Série" : "Film") : ""].filter(Boolean).join(" · ");
   if (sous) corps.push(el("p", { className: "sous", textContent: sous }));
+  if (item.rawgId) {
+    // Jeux : plateformes + lien Steam (direct si on l'a, sinon une recherche Steam).
+    const bloc = el("div", { className: "ou-regarder" }, el("b", { textContent: "Où y jouer" }));
+    if (item.plateformes?.length) bloc.append(el("div", { className: "logos" }, ...item.plateformes.map((p) => el("span", { className: "plateforme sans-logo", textContent: p }))));
+    const lien = /^https:\/\/store\.steampowered\.com\//.test(item.steam || "") ? item.steam : rawg.rechercheSteam(item.titre);
+    bloc.append(el("a", { href: lien, target: "_blank", rel: "noopener", className: "lien-tmdb", textContent: item.steam ? "Voir sur Steam ›" : "Chercher sur Steam ›" }),
+      el("small", { className: "source", textContent: "Source : RAWG" }));
+    corps.push(bloc);
+  }
   if (item.tmdbId && tmdb.actif) {
     const ou = el("div", { className: "ou-regarder" }, el("b", { textContent: "Où le regarder en France" }), el("p", { className: "sous chargeur", textContent: "Je cherche…" }));
     corps.push(ou);
@@ -597,13 +607,15 @@ function ouvrirFiche(cle, item) {
     blocSerie = el("label", { className: "bascule" }, el("span", {}, "📺 C'est une série", el("small", { textContent: "Sinon, c'est un film" })), caseSerie);
   }
 
-  // Films / séries : suggestions TMDB pendant qu'on tape le titre.
+  // Films / séries : suggestions TMDB pendant qu'on tape le titre. Jeux : suggestions RAWG.
   let choixTmdb = null;
-  if (r.tmdb && tmdb.actif) {
+  const pourJeux = cle === "jeux";
+  const source = pourJeux ? "RAWG" : "TMDB";
+  if ((r.tmdb && tmdb.actif) || (pourJeux && rawg.actif)) {
     const titre = saisies.titre;
     const liste = el("div", { className: "suggestions", hidden: true });
     titre.autocomplete = "off";
-    titre.placeholder = "Tape un titre, je propose…";
+    titre.placeholder = pourJeux ? "Tape le nom du jeu, je propose…" : "Tape un titre, je propose…";
     champs.splice(champs.indexOf(titre.parentElement) + 1, 0, liste); // hors du <label>, sinon Safari détourne le toucher
     let minuteur = null, requete = null;
     const message = (texte, chargement = false) => {
@@ -620,20 +632,23 @@ function ouvrirFiche(cle, item) {
       minuteur = setTimeout(async () => {
         requete = new AbortController();
         try {
-          const resultats = await tmdb.chercher(texte, requete.signal);
-          if (!resultats.length) return message("Pas trouvé sur TMDB. Tu peux l'ajouter quand même avec ce titre.");
-          liste.replaceChildren(...resultats.map((f) => el("button", { type: "button", className: "suggestion", onclick: () => {
+          const resultats = pourJeux ? await rawg.chercher(texte, requete.signal, tmdb.nettoyer) : await tmdb.chercher(texte, requete.signal);
+          if (!resultats.length) return message(`Pas trouvé sur ${source}. Tu peux l'ajouter quand même avec ce titre.`);
+          const infos = (f) => (pourJeux ? [f.annee, f.plateformes.slice(0, 3).join(", ")] : [f.annee, f.genre]).filter(Boolean).join(" · ");
+          liste.replaceChildren(...resultats.map((f) => el("button", { type: "button", className: "suggestion" + (pourJeux ? " jeu" : ""), onclick: () => {
             choixTmdb = f;
             titre.value = f.titre;
-            caseSerie.checked = f.tmdbType === "tv";
-            if (saisies.details && !saisies.details.value.trim()) saisies.details.value = [f.annee, f.genre].filter(Boolean).join(" · ");
+            if (caseSerie) caseSerie.checked = f.tmdbType === "tv";
+            if (saisies.details && !saisies.details.value.trim()) saisies.details.value = pourJeux ? f.plateformes.join(", ") : infos(f);
+            // Jeux : on va chercher le lien direct vers la page Steam.
+            if (pourJeux && f.surSteam) rawg.lienSteam(f.rawgId).then((u) => { f.steam = u; }).catch(() => {});
             liste.hidden = true;
           } },
-            f.poster ? el("img", { src: f.poster, alt: "", loading: "lazy" }) : el("span", { className: "sans-affiche", textContent: "🎬" }),
-            el("span", {}, el("b", { textContent: f.titre }), el("small", { textContent: [f.annee, f.genre].filter(Boolean).join(" · ") })))));
+            f.poster ? el("img", { src: f.poster, alt: "", loading: "lazy" }) : el("span", { className: "sans-affiche", textContent: pourJeux ? "🎮" : "🎬" }),
+            el("span", {}, el("b", { textContent: f.titre }), el("small", { textContent: infos(f) })))));
           liste.hidden = false;
         } catch (e) {
-          if (e.name !== "AbortError") message(navigator.onLine ? "TMDB ne répond pas, réessaie dans un instant." : "Pas de réseau : je ne peux pas chercher.");
+          if (e.name !== "AbortError") message(navigator.onLine ? `${source} ne répond pas, réessaie dans un instant.` : "Pas de réseau : je ne peux pas chercher.");
         }
       }, 350);
     });
@@ -727,7 +742,7 @@ function ouvrirFiche(cle, item) {
   const contenu = [entete];
   if (item?.poster) contenu.push(el("button", { type: "button", className: "voir-affiche", onclick: () => agrandir(item) },
     el("img", { src: item.poster, alt: "" }), el("span", {}, el("b", { textContent: "Voir l'affiche en grand" }),
-      el("small", { textContent: item.tmdbId ? "et où le regarder" : "" }))));
+      el("small", { textContent: item.tmdbId ? "et où le regarder" : item.rawgId ? "et le lien Steam" : "" }))));
   contenu.push(...champs);
   for (const bloc of [blocSerie, blocIcone, blocJeu, blocTags, blocVu, blocNote]) if (bloc) contenu.push(bloc);
   contenu.push(el("div", { className: "actions" },
@@ -746,8 +761,13 @@ function ouvrirFiche(cle, item) {
     const valeurs = Object.fromEntries(Object.entries(saisies).map(([k, s]) => [k, k === "titre" ? tmdb.nettoyer(s.value) : s.value.trim()]));
     if (!valeurs.titre) return toast("Il faut un titre.");
     if (choixTmdb && choixTmdb.titre === valeurs.titre) {
-      const { tmdbId, tmdbType, poster, annee } = choixTmdb;
-      Object.assign(valeurs, { tmdbId, tmdbType, poster, annee });
+      if (pourJeux) {
+        const { rawgId, poster, annee, plateformes, steam } = choixTmdb;
+        Object.assign(valeurs, { rawgId, poster, annee, plateformes, steam: steam || "" });
+      } else {
+        const { tmdbId, tmdbType, poster, annee } = choixTmdb;
+        Object.assign(valeurs, { tmdbId, tmdbType, poster, annee });
+      }
     }
     const serie = caseSerie ? caseSerie.checked : undefined;
     if (serie !== undefined && serie !== (cle === "series")) toast(serie ? "Rangée dans Séries 📺" : "Rangé dans Films 🎬");
