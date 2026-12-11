@@ -27,17 +27,19 @@ const heure = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit"
 
 let c = null;              // outils fournis par app.js
 let jour = null, aujourdhui = {}, stopJour = null;
+let tousLesJours = [], stopTout = null;   // tout l'historique, pour le compteur
 export const init = (outils) => { c = outils; };
 
 // Écoute le document du jour, et se ré-abonne quand minuit passe.
 export function suivreJour() {
+  if (!stopTout) stopTout = store.ecouter("jetaime", (l) => { tousLesJours = l; c.rafraichir(); }, () => {});
   const j = jourParis();
   if (j === jour && stopJour) return;
   stopJour?.();
   jour = j; aujourdhui = {};
   stopJour = store.ecouterJour(jour, (d) => { aujourdhui = d; c.rafraichir(); }, (e) => c.toast("Je t'aime : " + (e.code === "permission-denied" ? "il faut publier les nouvelles règles Firestore." : e.code)));
 }
-export function arreter() { stopJour?.(); stopJour = null; jour = null; aujourdhui = {}; }
+export function arreter() { stopJour?.(); stopTout?.(); stopJour = stopTout = null; jour = null; aujourdhui = {}; tousLesJours = []; }
 setInterval(() => { if (c?.moi()) suivreJour(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && c?.moi()) suivreJour(); });
 
@@ -56,8 +58,18 @@ export const themeImpose = () => { const p = premier(); return p && p.uid !== c.
 // Point sur le cœur : l'autre l'a dit et pas encore moi.
 export const pointCoeur = () => !aujourdhui[c.moi().uid] && Object.keys(aujourdhui).some((u) => u !== c.moi().uid);
 
-const COEUR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.6 2.9 5 6.4 5c2.1 0 3.4 1.2 4.1 2.3h3c.7-1.1 2-2.3 4.1-2.3 3.5 0 5.5 3.6 4 6.8C19.5 16.4 12 21 12 21z"/></svg>';
-export const ICONE_COEUR = COEUR;
+// Petit cœur (barre du bas) et grand cœur dégradé (écran Je t'aime). Dessins fixes.
+export const ICONE_COEUR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+const FORME = "M50 90C47 88 4 62 4 30 4 15 15 4 29 4c10 0 17 6 21 14 4-8 11-14 21-14 14 0 25 11 25 26 0 32-43 58-46 60z";
+const GRAND_COEUR = `<svg class="forme" viewBox="0 0 100 94" aria-hidden="true">
+  <defs>
+    <linearGradient id="gc-degrade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent2)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
+    <radialGradient id="gc-reflet" cx=".3" cy=".25" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path d="${FORME}" fill="url(#gc-degrade)"/>
+  <path d="${FORME}" fill="url(#gc-reflet)"/>
+  <path d="M20 22c3-6 9-9 15-8" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.5" stroke-linecap="round"/>
+</svg>`;
 
 function pluie(depuis) {
   const r = depuis.getBoundingClientRect();
@@ -92,7 +104,7 @@ export function afficher(liste) {
         el("span", { className: "bandeau", textContent: `Ton thème : ${t.emoji} ${t.nom}` }));
     }
     const bouton = el("button", { type: "button", className: "gros-coeur" });
-    bouton.innerHTML = COEUR;
+    bouton.innerHTML = GRAND_COEUR;
     bouton.append(el("span", { textContent: lAutre ? "Moi aussi" : "Je t'aime" }));
     bouton.onclick = () => {
       bouton.disabled = true;
@@ -106,7 +118,7 @@ export function afficher(liste) {
     ecran.append(el("h2", { textContent: "Tu lui as dit ❤️" }));
     if (p?.uid === moiUid && !lAutre) ecran.append(el("span", { className: "bandeau", textContent: `${t.emoji} Ton thème pour ${nomAutre} aujourd'hui` }));
     const fait = el("div", { className: "gros-coeur fait" });
-    fait.innerHTML = COEUR;
+    fait.innerHTML = GRAND_COEUR;
     fait.append(el("span", { textContent: "Dit à " + heure(leMien.t) }));
     ecran.append(fait);
     const carte = el("div", { className: "carte message" }, autre ? c.avatar(autre) : el("span", { textContent: "💌" }));
@@ -114,6 +126,31 @@ export function afficher(liste) {
     else carte.append(el("div", {}, el("b", { textContent: `${nomAutre} ne te l'a pas encore dit` }), el("span", { className: "sous", textContent: p?.uid === moiUid ? "Ton thème lui est imposé jusqu'à minuit 😏" : "" })));
     ecran.append(carte);
   }
+  ecran.append(compteur(moiUid, autre));
   liste.classList.remove("anim");
   liste.replaceChildren(ecran);
+}
+
+// Compteur : combien de « je t'aime » chacun a dit depuis le début (un par jour au plus),
+// et combien de fois en premier.
+function compteur(moiUid, autre) {
+  const { el, prenom, avatar } = c;
+  const total = {}, premiers = {};
+  for (const d of tousLesJours) {
+    const l = Object.entries(d).filter(([k, v]) => k !== "id" && v?.t).sort((x, y) => x[1].t - y[1].t);
+    for (const [u] of l) total[u] = (total[u] || 0) + 1;
+    if (l.length) premiers[l[0][0]] = (premiers[l[0][0]] || 0) + 1;
+  }
+  const gens = [moiUid, autre].filter(Boolean);
+  const max = Math.max(0, ...gens.map((u) => total[u] || 0));
+  const meneurs = gens.filter((u) => (total[u] || 0) === max);
+  const colonnes = gens.map((u) => el("div", { className: "score" + (max && meneurs.length === 1 && meneurs[0] === u ? " meneur" : "") },
+    avatar(u), el("b", { className: "nombre", textContent: total[u] || 0 }), el("span", { textContent: prenom(u) }),
+    el("small", { textContent: premiers[u] ? `dont ${premiers[u]} fois en premier` : "jamais en premier" })));
+  let phrase = "Personne ne l'a encore dit… à vous de jouer ❤️";
+  if (max) phrase = meneurs.length > 1 ? "Égalité parfaite, vous êtes trop mignons 🥹" : `${prenom(meneurs[0])} le dit le plus souvent 💁‍♀️`;
+  return el("div", { className: "carte compteur" },
+    el("p", { className: "titre-compteur", textContent: "Compteur de « je t'aime »" }),
+    el("div", { className: "scores" }, ...colonnes),
+    el("p", { className: "sous", textContent: phrase }));
 }

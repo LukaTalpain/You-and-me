@@ -37,6 +37,10 @@
     <div id="progression" class="progression" hidden></div>
     <div id="filtres" class="filtres" hidden></div>
     <div id="tags" class="rangee-tags" hidden></div>
+    <div id="outils" class="outils" hidden>
+      <input id="recherche" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher">
+      <div id="tri" class="tri"></div>
+    </div>
     <main id="liste"></main>
     <button id="ajouter" type="button" aria-label="Ajouter"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <nav id="onglets"></nav>
@@ -44,6 +48,7 @@
 
   <dialog id="fiche" class="feuille"><form method="dialog" id="form-fiche"></form></dialog>
   <dialog id="alerte" class="alerte"><form method="dialog" id="form-alerte"></form></dialog>
+  <dialog id="grand" class="grand"><div id="form-grand"></div></dialog>
   <div id="toast" role="status" hidden></div>
 
   <script type="module" src="app.js"></script>
