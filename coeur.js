@@ -113,22 +113,14 @@ export function afficher(liste) {
     };
     ecran.append(bouton, el("p", { className: "sous explication", textContent: lAutre
       ? "Ton tour ! (ça ne change plus le thème aujourd'hui)"
-      : "Le premier qui le dit dans la journée impose son thème à l'autre jusqu'à minuit." }));
+      : "Une fois par jour. Le premier qui le dit impose son thème à l'autre jusqu'à minuit." }));
   } else {
     ecran.append(el("h2", { textContent: "Tu lui as dit ❤️" }));
     if (p?.uid === moiUid && !lAutre) ecran.append(el("span", { className: "bandeau", textContent: `${t.emoji} Ton thème pour ${nomAutre} aujourd'hui` }));
-    // On peut le redire autant de fois qu'on veut : chaque toucher compte (mais le thème ne change plus).
-    const fois = leMien.n || 1;
-    const fait = el("button", { type: "button", className: "gros-coeur fait encore" });
+    const fait = el("div", { className: "gros-coeur fait" });
     fait.innerHTML = GRAND_COEUR;
-    fait.append(el("span", { textContent: "Encore ❤️" }));
-    fait.onclick = () => {
-      pluie(fait);
-      fait.classList.remove("pop"); void fait.offsetWidth; fait.classList.add("pop");
-      c.ecrire(store.redireJeTaime(jour, moiUid, (aujourdhui[moiUid]?.n || 1) + 1));
-    };
-    ecran.append(fait, el("p", { className: "sous explication", textContent:
-      `Dit ${fois > 1 ? fois + " fois" : "une fois"} aujourd'hui (la 1re à ${heure(leMien.t)}). Touche le cœur pour le redire, chaque fois compte !` }));
+    fait.append(el("span", { textContent: "Dit à " + heure(leMien.t) }));
+    ecran.append(fait);
     const carte = el("div", { className: "carte message" }, autre ? c.avatar(autre) : el("span", { textContent: "💌" }));
     if (lAutre) carte.append(el("div", {}, el("b", { textContent: `${nomAutre} te l'a dit aussi` }), el("span", { className: "sous", textContent: "à " + heure(lAutre.t) + (p?.uid === autre ? ", en premier 😉" : "") })));
     else carte.append(el("div", {}, el("b", { textContent: `${nomAutre} ne te l'a pas encore dit` }), el("span", { className: "sous", textContent: p?.uid === moiUid ? "Ton thème lui est imposé jusqu'à minuit 😏" : "" })));
@@ -139,29 +131,28 @@ export function afficher(liste) {
   liste.replaceChildren(ecran);
 }
 
-// Compteur : combien de « je t'aime » chacun a dit depuis le début (chaque toucher compte),
-// le total à deux, et combien de fois chacun l'a dit en premier dans la journée.
+// Compteur : combien de jours chacun a dit « je t'aime » EN PREMIER (ce que Luka et Chloé veulent savoir),
+// et, en petit, combien de jours il ou elle l'a dit tout court.
 function compteur(moiUid, autre) {
   const { el, prenom, avatar } = c;
-  const total = {}, premiers = {};
+  const jours = {}, premiers = {};
   for (const d of tousLesJours) {
     const l = Object.entries(d).filter(([k, v]) => k !== "id" && v?.t).sort((x, y) => x[1].t - y[1].t);
-    for (const [u, v] of l) total[u] = (total[u] || 0) + (v.n || 1);   // n = nombre de fois ce jour-là (1 pour les anciens jours)
+    for (const [u] of l) jours[u] = (jours[u] || 0) + 1;
     if (l.length) premiers[l[0][0]] = (premiers[l[0][0]] || 0) + 1;
   }
   const gens = [moiUid, autre].filter(Boolean);
-  const max = Math.max(0, ...gens.map((u) => total[u] || 0));
-  const meneurs = gens.filter((u) => (total[u] || 0) === max);
+  const nb = (u) => premiers[u] || 0;
+  const max = Math.max(0, ...gens.map(nb));
+  const meneurs = gens.filter((u) => nb(u) === max);
   const colonnes = gens.map((u) => el("div", { className: "score" + (max && meneurs.length === 1 && meneurs[0] === u ? " meneur" : "") },
-    avatar(u), el("b", { className: "nombre", textContent: total[u] || 0 }), el("span", { textContent: prenom(u) }),
-    el("small", { textContent: premiers[u] ? `dont ${premiers[u]} fois en premier` : "jamais en premier" })));
+    avatar(u), el("b", { className: "nombre", textContent: nb(u) }), el("span", { textContent: prenom(u) }),
+    el("small", { textContent: `fois en premier · l'a dit ${jours[u] || 0} jour${(jours[u] || 0) > 1 ? "s" : ""}` })));
   let phrase = "Personne ne l'a encore dit… à vous de jouer ❤️";
   if (max) phrase = meneurs.length > 1 ? "Égalité parfaite, vous êtes trop mignons 🥹"
-    : `${prenom(meneurs[0])} le dit le plus souvent 💁‍♀️ (${max - Math.min(...gens.map((u) => total[u] || 0))} de plus)`;
-  const ensemble = Object.values(total).reduce((a, b) => a + b, 0);
+    : `${prenom(meneurs[0])} le dit en premier le plus souvent 💁‍♀️ (${max - Math.min(...gens.map(nb))} de plus)`;
   return el("div", { className: "carte compteur" },
-    el("p", { className: "titre-compteur", textContent: "Compteur de « je t'aime »" }),
-    el("div", { className: "total-jetaime" }, el("b", { textContent: ensemble }), el("span", { textContent: ` « je t'aime » au total, à vous deux` })),
+    el("p", { className: "titre-compteur", textContent: "Qui dit « je t'aime » en premier ?" }),
     el("div", { className: "scores" }, ...colonnes),
     el("p", { className: "sous", textContent: phrase }));
 }
