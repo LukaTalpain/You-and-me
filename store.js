@@ -28,6 +28,8 @@ export const ecouter = (col, cb, erreur) =>
 
 export const creer = (col, data) => F.addDoc(F.collection(db, col), data);
 export const supprimer = (col, id) => F.deleteDoc(F.doc(db, col, id));
+// Valeur spéciale : efface un champ quand on l'envoie à modifier().
+export const effacer = () => F.deleteField();
 export const ecrireMembre = (uid, nom) => F.setDoc(F.doc(db, "membres", uid), { nom });
 
 // maNote : undefined = inchangée, 0 = retirée, 1 à 5 = nouvelle note.

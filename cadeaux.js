@@ -120,6 +120,8 @@ function carteIdee(i) {
   if (i.achete) meta.append(el("span", { className: "tag achete", textContent: "✓ acheté" + (i.achete !== true ? " par " + c.prenom(i.achete) : "") }));
   carte.append(meta);
   if (i.note) carte.append(el("p", { className: "sous note-idee", textContent: i.note }));
+  if (i.photos?.length) carte.append(el("div", { className: "photos-idee" }, ...i.photos.map((src) =>
+    el("img", { src, alt: "Photo de " + i.titre, onclick: (e) => { e.stopPropagation(); c.agrandir({ photo: src, titre: i.titre }); } }))));
   if (c.estNouveau(i)) { carte.classList.add("nouvelle"); carte.append(el("span", { className: "nouveau", textContent: "nouveau" })); }
   return carte;
 }
@@ -233,6 +235,26 @@ function ficheIdee(i, pers) {
     el("button", { type: "button", textContent: "♥", className: n <= envie ? "on" : "", ariaLabel: `Envie ${n} sur 3`, onclick: (e) => { e.preventDefault(); envie = envie === n ? 0 : n; dessinerC(); } })));
   dessinerC();
 
+  // Photos (3 au plus) : réduites sur le téléphone puis gardées dans Firestore, sans Firebase Storage (payant).
+  let photos = [...(i?.photos || [])];
+  const vignettes = el("div", { className: "photos-fiche" });
+  const fichier = el("input", { type: "file", accept: "image/*", className: "cache-fichier", tabIndex: -1 });
+  fichier.onchange = async () => {
+    const f = fichier.files?.[0];
+    fichier.value = "";
+    if (!f) return;
+    try { photos = [...photos, await compresser(f)].slice(0, 3); dessinerP(); }
+    catch { c.toast("Impossible de lire cette photo."); }
+  };
+  const dessinerP = () => {
+    vignettes.replaceChildren(...photos.map((src, n) => el("div", { className: "photo" },
+      el("img", { src, alt: "", onclick: () => c.agrandir({ photo: src, titre: titre.value }) }),
+      el("button", { type: "button", className: "retirer", ariaLabel: "Retirer la photo", textContent: "✕", onclick: () => { photos.splice(n, 1); dessinerP(); } }))));
+    if (photos.length < 3) vignettes.append(el("button", { type: "button", className: "ajout-photo", onclick: () => fichier.click() }, "📷", el("small", { textContent: "Ajouter" })));
+  };
+  dessinerP();
+  const blocPhotos = el("div", { className: "groupe" }, "Photos (pour montrer exactement ce que tu veux)", vignettes, fichier);
+
   const secret = interrupteur("🔒 Garder secret", "Visible seulement par toi", i?.secret);
   const achete = interrupteur("🛍️ Déjà acheté", "Passe dans « Achetées »", !!i?.achete);
 
@@ -243,6 +265,7 @@ function ficheIdee(i, pers) {
     el("div", { className: "groupe" }, "Budget", budgets),
     el("div", { className: "deux-col" }, lPrix, lLieu),
     lLien,
+    blocPhotos,
     el("div", { className: "deux-col" }, lTaille, lPour),
     el("div", { className: "bascule" }, el("span", {}, "Envie", el("small", { textContent: "À quel point ça plairait" })), coeurs),
     lNote,
@@ -268,10 +291,31 @@ function ficheIdee(i, pers) {
     if (i) {
       v.achete = achete.caseC.checked ? (i.achete || moi) : null;
       const changes = Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== (i[k] ?? (typeof x === "number" ? 0 : typeof x === "boolean" ? false : x === null ? null : ""))));
+      if (JSON.stringify(photos) !== JSON.stringify(i.photos || [])) changes.photos = photos;
       if (Object.keys(changes).length) c.ecrire(store.modifier("idees", i.id, changes));
     } else {
-      c.ecrire(store.creer("idees", { ...v, secret: !!v.secret, achete: null, personne: p.id, auteur: moi, cree: Date.now() }));
+      c.ecrire(store.creer("idees", { ...v, photos, secret: !!v.secret, achete: null, personne: p.id, auteur: moi, cree: Date.now() }));
     }
     c.fermerFiche();
   });
+}
+
+// Réduit une photo (1000 px au plus, JPEG) pour qu'elle tienne dans Firestore (max ~1 Mo par fiche).
+async function compresser(fichier) {
+  const url = URL.createObjectURL(fichier);
+  try {
+    const img = await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = url; });
+    let cote = 1000, qualite = 0.75, sortie = "";
+    for (let essai = 0; essai < 6; essai++) {
+      const k = Math.min(1, cote / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      sortie = canvas.toDataURL("image/jpeg", qualite);
+      if (sortie.length <= 250000) return sortie;   // ~180 Ko : 3 photos tiennent largement
+      cote *= 0.8; qualite = Math.max(0.5, qualite - 0.08);
+    }
+    return sortie;
+  } finally { URL.revokeObjectURL(url); }
 }

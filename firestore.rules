@@ -49,5 +49,13 @@ service cloud.firestore {
       allow create: if membre() && maNoteSeulement({});
       allow update: if membre() && maNoteSeulement(resource.data.ratings);
     }
+    // Jeux : comme les films, chacun ne touche qu'à SA note.
+    match /jeux/{id} {
+      allow read, delete: if membre();
+      allow create: if membre() && maNoteSeulement({});
+      allow update: if membre() && maNoteSeulement(resource.data.ratings);
+    }
+    // Boîte à idées pour améliorer l'app.
+    match /suggestions/{id} { allow read, write: if membre(); }
   }
 }
