@@ -1,6 +1,6 @@
 // Recherche de jeux vidéo avec RAWG (rawg.io), gratuit.
 // Colle ta clé RAWG entre les guillemets (rawg.io/apidocs > « Get API Key »).
-export const RAWG_CLE = "A_REMPLACER";
+export const RAWG_CLE = "b2cbec3ce29e469ba656f6a98b1298cc";
 
 export const actif = RAWG_CLE !== "A_REMPLACER" && RAWG_CLE.trim() !== "";
 
