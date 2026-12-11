@@ -52,7 +52,7 @@ export const majMembre = (uid, champs) => F.setDoc(F.doc(db, "membres", uid), ch
 export const ecouterJour = (jour, cb, erreur) =>
   F.onSnapshot(F.doc(db, "jetaime", jour), (d) => cb(d.exists() ? d.data() : {}), erreur);
 export const direJeTaime = (jour, uid, theme) =>
-  F.setDoc(F.doc(db, "jetaime", jour), { [uid]: { t: Date.now(), theme } }, { merge: true });
+  F.setDoc(F.doc(db, "jetaime", jour), { [uid]: { t: Date.now(), ts: F.serverTimestamp(), theme } }, { merge: true });   // ts = heure du serveur, juste pour départager
 
 // Un document par jour où chacun n'écrit que SON champ (notes d'envie du repas…). champs null = effacer mon champ.
 export const ecouterDoc = (col, id, cb, erreur) =>
