@@ -212,7 +212,7 @@ function carteSansBadge(col, item, index) {
     if (valeurs.length) badge = el("span", { className: "badge envie", textContent: "envie " + moyenne(valeurs).toLocaleString("fr-FR") + " ★" });
   } else if (!notes[moi.uid] && valeurs.length) badge = el("span", { className: "badge toi", textContent: "à toi !" });
   else if (valeurs.length) badge = el("span", { className: "badge", textContent: moyenne(valeurs).toLocaleString("fr-FR") + " ★" });
-  const c = el("div", { className: "carte notee" + (enAttente ? " a-voir" : ""), role: "button", tabIndex: 0, onclick: ouvrir },
+  const c = el("div", { className: "carte notee" + (enAttente ? " a-voir" : "") + (col === "restos" ? "" : " grande-vignette"), role: "button", tabIndex: 0, onclick: ouvrir },
     item.poster
       ? el("img", { className: "vignette", src: item.poster, alt: "Agrandir l'affiche", loading: "lazy",
           onclick: (e) => { e.stopPropagation(); agrandir(item); } })
