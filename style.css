@@ -439,3 +439,11 @@ dialog.grand[open] > div { animation: zoom .3s cubic-bezier(.2, .9, .3, 1.2); }
 .barre-envie { height: 8px; border-radius: 9px; background: var(--carte); overflow: hidden; display: block; }
 .barre-envie i { display: block; height: 100%; background: var(--degrade); border-radius: 9px; }
 .ligne-classement.veto { opacity: .5; }
+
+/* Gestion des catégories */
+.gerer-tags { color: var(--accent) !important; font-weight: 800 !important; }
+.liste-categories { display: grid; gap: 6px; }
+.ligne-categorie { display: grid; grid-template-columns: 1fr auto 36px; gap: 8px; align-items: center; }
+.ligne-categorie input { padding: 9px 12px; }
+.ligne-categorie .sous { font-size: 12px; }
+.retirer-cat { width: 36px; height: 36px; padding: 0; border-radius: 50%; color: var(--rouge); }

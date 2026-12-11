@@ -77,6 +77,65 @@ const TRIS = [["note", "★ Note"], ["az", "A → Z"], ["date", "Récents"]];
 const triDe = (cle) => localStorage.getItem("nous2-tri-" + cle) || "note";
 let recherche = {};      // { rubrique: texte de la barre de recherche }
 let sagasOuvertes = new Set();
+// Catégories des restos (= cuisines du vote) : liste partagée dans reglages/categories.
+// Tant que personne ne l'a modifiée, ce sont les catégories Uber Eats par défaut. Les tags utilisés s'y ajoutent toujours.
+let listeCategories = null;
+const categories = () => [...new Set([...(listeCategories || repas.CUISINES), ...tousLesTags()])].sort((a, b) => a.localeCompare(b, "fr"));
+const sauverCategories = (l) => ecrire(store.ecrireDoc("reglages", "categories", { liste: [...new Set(l)] }));
+
+function gererCategories() {
+  const liste = el("div", { className: "liste-categories" });
+  const nb = (t) => (donnees.restos || []).filter((r) => (r.tags || []).includes(t)).length;
+  const renommer = (ancien, nouveau) => {
+    nouveau = nouveau.trim().toLowerCase();
+    if (!nouveau || nouveau === ancien) return dessiner();
+    sauverCategories(categories().map((t) => (t === ancien ? nouveau : t)));
+    for (const r of donnees.restos || []) if ((r.tags || []).includes(ancien))
+      ecrire(store.modifier("restos", r.id, { tags: [...new Set(r.tags.map((t) => (t === ancien ? nouveau : t)))] }));
+    if (tagChoisi.restos === ancien) tagChoisi.restos = nouveau;
+    toast(`« ${ancien} » devient « ${nouveau} »`);
+  };
+  const supprimer = async (t) => {
+    const n = nb(t);
+    const ok = await demander({ titre: `Supprimer « ${t} » ?`, texte: n ? `Elle sera retirée de ${n} resto${n > 1 ? "s" : ""}, et du vote « on mange quoi ».` : "Elle disparaîtra aussi du vote « on mange quoi ».", oui: "Supprimer", non: "Garder" });
+    if (!ok) return;
+    sauverCategories(categories().filter((x) => x !== t));
+    for (const r of donnees.restos || []) if ((r.tags || []).includes(t)) ecrire(store.modifier("restos", r.id, { tags: r.tags.filter((x) => x !== t) }));
+  };
+  const dessiner = () => {
+    if (!liste.isConnected && liste.childElementCount) return;
+    if (liste.contains(document.activeElement)) return;   // on ne coupe pas une saisie en cours
+    liste.replaceChildren(...categories().map((t) => {
+      const champ = el("input", { value: t, maxLength: 24, enterKeyHint: "done", ariaLabel: "Nom de la catégorie " + t });
+      champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); champ.blur(); } });
+      champ.addEventListener("change", () => renommer(t, champ.value));
+      const n = nb(t);
+      return el("div", { className: "ligne-categorie" }, champ,
+        el("span", { className: "sous", textContent: n ? `${n} resto${n > 1 ? "s" : ""}` : "" }),
+        el("button", { type: "button", className: "retirer-cat", ariaLabel: "Supprimer " + t, textContent: "✕", onclick: () => supprimer(t) }));
+    }));
+  };
+  const nouvelle = el("input", { placeholder: "Nouvelle catégorie (ex. 🥟 raviolis)", maxLength: 24, enterKeyHint: "done" });
+  const ajouter = () => {
+    const t = nouvelle.value.trim().toLowerCase();
+    if (!t) return;
+    if (categories().includes(t)) return toast("Cette catégorie existe déjà.");
+    sauverCategories([...categories(), t]);
+    nouvelle.value = "";
+  };
+  nouvelle.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ajouter(); } });
+  ouvrirFeuille([
+    el("h3", { textContent: "Catégories", tabIndex: -1, autofocus: true }),
+    el("p", { className: "sous", textContent: "Ce sont les tags des restos et les cuisines du vote « Ce soir, on mange quoi ? ». Touche un nom pour le modifier." }),
+    el("div", { className: "ajout-tag" }, nouvelle, el("button", { type: "button", textContent: "Ajouter", onclick: ajouter })),
+    liste,
+    el("button", { type: "button", className: "principal", textContent: "Terminé", onclick: fermerFiche }),
+  ], () => {});
+  dessiner();
+  redessinerCategories = dessiner;
+}
+let redessinerCategories = null;
+
 // Tous les tags déjà utilisés dans les restos, du plus courant au plus rare.
 function tousLesTags() {
   const n = new Map();
@@ -325,6 +384,7 @@ function afficher(animer = false) {
   $("#btn-modifier").hidden = true;
   $("#btn-profil").hidden = false;
   if (r.tmdb) sagasManquantes(itemsDe(onglet));
+  if (onglet === "restos") redessinerCategories?.();
 
   // Tri. Note : le plus d'étoiles en haut (moyenne de nous deux), les non notés en bas.
   // (Pas encore vus : on classe selon l'envie.) A → Z : par titre. Récents : derniers ajoutés en haut.
@@ -378,11 +438,13 @@ function afficher(animer = false) {
     : onglet === "jeux" ? Object.entries(MODES).filter(([m]) => items.some((i) => i.mode === m)) : [];
   let choisiTag = tagChoisi[onglet];
   if (choisiTag && !puces.some(([v]) => v === choisiTag)) choisiTag = tagChoisi[onglet] = null;
-  rangeeTags.hidden = !puces.length;
-  if (puces.length) {
+  rangeeTags.hidden = !puces.length && onglet !== "restos";
+  if (puces.length || onglet === "restos") {
     if (choisiTag) visibles = visibles.filter((i) => onglet === "jeux" ? i.mode === choisiTag : (i.tags || []).includes(choisiTag));
     rangeeTags.replaceChildren(...puces.map(([v, nom]) => el("button", { type: "button", className: v === choisiTag ? "on" : "", textContent: nom,
       ariaPressed: String(v === choisiTag), onclick: () => { tagChoisi[onglet] = choisiTag === v ? null : v; afficher(true); } })));
+    // Restos : ⚙ pour gérer les catégories (ajouter, renommer, supprimer).
+    if (onglet === "restos") rangeeTags.prepend(el("button", { type: "button", className: "gerer-tags", ariaLabel: "Gérer les catégories", textContent: puces.length ? "⚙" : "⚙ Catégories", onclick: gererCategories }));
   }
 
   // Recherche : sans accents ni majuscules, dans le titre, les détails et le commentaire.
@@ -739,7 +801,7 @@ function ouvrirFiche(cle, item) {
     };
     nouveau.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ajouterTag(); } });
     const dessinerTags = () => {
-      const proposes = [...new Set([...tousLesTags(), ...mesTags, ...repas.CUISINES])];   // + les catégories Uber Eats
+      const proposes = [...new Set([...tousLesTags(), ...mesTags, ...categories()])];   // + les catégories (Uber Eats au départ)
       puces.replaceChildren(...proposes.map((t) => el("button", { type: "button", textContent: t, className: mesTags.includes(t) ? "on" : "",
         onclick: () => { mesTags = mesTags.includes(t) ? mesTags.filter((x) => x !== t) : [...mesTags, t]; dessinerTags(); } })));
     };
@@ -900,6 +962,7 @@ function demarrer(utilisateur) {
   coeur.suivreJour();
   boite.suivre();
   repas.suivre();
+  ecoutes.push(store.ecouterDoc("reglages", "categories", (d) => { listeCategories = Array.isArray(d.liste) ? d.liste : null; afficher(); redessinerCategories?.(); }, () => {}));
   chargerVisites();
   montrer("app");
   afficher();
@@ -922,7 +985,7 @@ coeur.init({
 repas.init({ el, avatar, prenom, toast, ecrire, ouvrirFeuille, fermerFiche, jourParis: coeur.jourParis,
   moi: () => moi,
   autreUid: () => Object.keys(membres).find((u) => u !== moi.uid) || null,
-  tags: () => tousLesTags(),
+  tags: () => categories(),
   restosAvecTag: (t) => (donnees.restos || []).filter((r) => (r.tags || []).includes(t)).map((r) => r.titre),
   rafraichir: () => { if (moi) afficher(); },
 });
