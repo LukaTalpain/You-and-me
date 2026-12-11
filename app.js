@@ -3,7 +3,6 @@ import * as cadeaux from "./cadeaux.js";
 import * as tmdb from "./tmdb.js";
 import * as rawg from "./rawg.js";
 import * as coeur from "./coeur.js";
-import * as boite from "./boite.js";
 import * as repas from "./repas.js";
 
 // Petits dessins (icônes des onglets et des rubriques vides). Ce sont des textes fixes, écrits ici.
@@ -47,6 +46,10 @@ const RUBRIQUES = {
             nouveau: "Nouveau jeu", vide: ["Aucun jeu pour l'instant", "Notez les jeux auxquels vous voulez jouer : en solo, en coop ou à plusieurs.", "Ajouter un jeu"] },
   // Cadeaux : rubrique spéciale, tout son code est dans cadeaux.js.
   cadeaux: { nom: "Cadeaux", titre: "Nos cadeaux", special: true },
+  // Idées pour améliorer l'app : comme les notes (titre + texte). Collection "suggestions",
+  // lisible par Claude sans compte (voir firestore.rules) : Luka lui demande « quoi de neuf dans les idées ».
+  appli:  { nom: "💡 Idées", titre: "Idées pour l'app", col: "suggestions", champs: [["titre", "Titre"], ["texte", "Explique ton idée", "textarea"]],
+            nouveau: "Nouvelle idée pour l'app", vide: ["Aucune idée pour l'app", "Notez ici ce que vous voulez changer ou ajouter dans l'app. Claude les lit directement.", "Écrire une idée"] },
   envies: { nom: "À faire", titre: "À faire", coche: true, champs: [["titre", "On veut…"]],
             nouveau: "Nouvelle envie", vide: ["La liste est vide", "Patinoire, week-end, recette à tester… notez tout ce que vous voulez faire ensemble.", "Ajouter une envie"] },
 };
@@ -60,7 +63,7 @@ let themes = {};          // { uid: thème choisi }
 const monTheme = () => themes[moi?.uid] || localStorage.getItem("nous2-mon-theme") || "rose";        // { uid: prénom }
 let ecoutes = [];        // fonctions de désabonnement
 // Onglets qui regroupent plusieurs rubriques (interrupteur en haut).
-const GROUPES = { notes: { nom: "Carnet", titre: "Notre carnet", rubs: ["notes", "envies"] },
+const GROUPES = { notes: { nom: "Carnet", titre: "Notre carnet", rubs: ["notes", "appli", "envies"] },
                   films: { nom: "Écrans", rubs: ["films", "series", "jeux"] } };
 const groupeDe = (cle) => Object.keys(GROUPES).find((g) => GROUPES[g].rubs.includes(cle)) || null;
 let dernier = { notes: "notes", films: "films" };   // dernière rubrique ouverte dans chaque groupe
@@ -252,7 +255,7 @@ function carteSansBadge(col, item, index) {
 
   if (!r.notes) { // Notes : post-it de couleur
     const c = el("button", { type: "button", className: "carte postit", onclick: ouvrir, style: `background:var(--postit${(index % 4) + 1})` },
-      el("h2", { textContent: item.titre }));
+      item.titre ? el("h2", { textContent: item.titre }) : "");
     if (item.texte) c.append(el("div", { className: "sous apercu", textContent: item.texte }));
     const par = el("div", { className: "par" });
     if (item.auteur) par.append(avatar(item.auteur), prenom(item.auteur) + " · ");
@@ -459,6 +462,7 @@ function afficher(animer = false) {
   const cartes = onglet === "films" && !cherche ? avecSagas(visibles, comparer) : visibles.map((i, n) => carte(onglet, i, n));
   // Restos : bouton « Ce soir, on mange quoi ? » (notes d'envie) en haut de la liste.
   const enTete = [];
+  if (onglet === "appli" && items.length) enTete.push(el("p", { className: "bandeau-claude", textContent: "✅ Claude voit chaque idée. Luka n'a qu'à lui demander « quoi de neuf dans les idées ? »" }));
   if (onglet === "restos") {
     const e = repas.etat();
     const b = el("button", { type: "button", className: "bouton-repas", onclick: repas.ouvrir },
@@ -542,8 +546,19 @@ const grand = $("#grand");
 grand.addEventListener("click", (e) => { if (e.target === grand || e.target.closest(".fermer")) grand.close(); });
 function agrandir(item) {
   const corps = [el("button", { type: "button", className: "fermer", ariaLabel: "Fermer", textContent: "✕" })];
-  const src = item.photo || tmdb.GRANDE(item.poster);
-  if (src) corps.push(el("img", { className: "grande-image", src, alt: item.titre || "" }));
+  let galerie = null;
+  if (item.photos?.length) {
+    // Plusieurs photos : on les fait défiler sur le côté, avec « 2 / 7 ».
+    const n = item.photos.length;
+    galerie = el("div", { className: "galerie" }, ...item.photos.map((src) => el("img", { src, alt: item.titre || "" })));
+    const num = el("p", { className: "sous num-photo", textContent: `1 / ${n}` });
+    galerie.onscroll = () => { num.textContent = `${Math.round(galerie.scrollLeft / galerie.clientWidth) + 1} / ${n}`; };
+    corps.push(galerie);
+    if (n > 1) corps.push(num);
+  } else {
+    const src = item.photo || tmdb.GRANDE(item.poster);
+    if (src) corps.push(el("img", { className: "grande-image", src, alt: item.titre || "" }));
+  }
   if (item.titre) corps.push(el("h3", { textContent: item.titre }));
   const sous = [item.annee, item.tmdbType ? (item.tmdbType === "tv" ? "Série" : "Film") : ""].filter(Boolean).join(" · ");
   if (sous) corps.push(el("p", { className: "sous", textContent: sous }));
@@ -571,6 +586,7 @@ function agrandir(item) {
   }
   $("#form-grand").replaceChildren(...corps);
   grand.showModal();
+  if (galerie && item.depart) galerie.scrollLeft = item.depart * galerie.clientWidth;
 }
 
 // ---------- Fiche qui glisse du bas ----------
@@ -605,8 +621,10 @@ const poignee = () => el("div", { className: "zone-poignee" }, el("div", { class
   };
   // Doigt (iPhone)
   formFiche.addEventListener("touchstart", (e) => {
-    const zoneTexte = e.target.closest("textarea");
-    if (formFiche.scrollTop > 0 || (zoneTexte && zoneTexte.scrollTop > 0)) return;
+    // Pas depuis une zone de texte : sinon sélectionner un paragraphe ferme la fiche (remarque de Chloé).
+    if (formFiche.scrollTop > 0 || e.target.closest("textarea, input, select, [contenteditable]")) return;
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed) return;
     depart = e.touches[0].clientY; decalage = 0; enCours = false; debut = Date.now();
   }, { passive: true });
   formFiche.addEventListener("touchmove", (e) => {
@@ -668,7 +686,7 @@ function ouvrirFiche(cle, item) {
 
   const champs = r.champs.map(([nom, libelle, type]) => {
     const s = el(type === "textarea" ? "textarea" : "input", { value: item?.[nom] || "", required: nom === "titre" });
-    if (type === "textarea") s.rows = cle === "notes" ? 9 : 3;
+    if (type === "textarea") s.rows = cle === "notes" || cle === "appli" ? 9 : 3;
     saisies[nom] = s;
     return el("label", {}, libelle, s);
   });
@@ -811,7 +829,7 @@ function ouvrirFiche(cle, item) {
   }
 
   // Fiche existante : on ne met pas le curseur dans un champ, pour ne pas ouvrir le clavier.
-  const entete = el("h3", { textContent: item ? item.titre : r.nouveau, tabIndex: -1, autofocus: !!item });
+  const entete = el("h3", { textContent: item ? item.titre || "Idée" : r.nouveau, tabIndex: -1, autofocus: !!item });
   const contenu = [entete];
   if (item?.poster) contenu.push(el("button", { type: "button", className: "voir-affiche", onclick: () => agrandir(item) },
     el("img", { src: item.poster, alt: "" }), el("span", {}, el("b", { textContent: "Voir l'affiche en grand" }),
@@ -903,8 +921,6 @@ function ouvrirProfil() {
     el("div", { className: "actions" },
       el("button", { type: "button", textContent: "Annuler", onclick: annuler }),
       el("button", { className: "principal", textContent: "Enregistrer" })),
-    el("button", { type: "button", className: "bascule bouton-idees", onclick: () => { annuler(); setTimeout(boite.ouvrir, 250); } },
-      el("span", {}, "💡 Idées pour l'app", el("small", { textContent: "Notez vos idées, Claude les lit directement" })), el("span", { className: "fleche", textContent: "›" })),
     el("button", { type: "button", className: "supprimer", textContent: "Se déconnecter", onclick: async () => {
       annuler();
       if (await demander({ titre: "Se déconnecter ?", texte: "Il faudra remettre ton e-mail et ton mot de passe.", oui: "Déconnexion" })) store.deconnecter();
@@ -929,7 +945,7 @@ function montrer(id) {
 function demarrer(utilisateur) {
   ecoutes.forEach((stop) => stop());
   ecoutes = []; donnees = {}; membres = {}; themes = {}; recherche = {}; sagasOuvertes = new Set();
-  coeur.arreter(); boite.arreter(); repas.arreter(); onglet = "coeur";
+  coeur.arreter(); repas.arreter(); onglet = "coeur";
   cadeaux.setPersonnes([]); cadeaux.setIdees([]); cadeaux.fermerPersonne();
   moi = utilisateur;
   fiche.close();
@@ -960,7 +976,6 @@ function demarrer(utilisateur) {
     afficher();
   }, erreur));
   coeur.suivreJour();
-  boite.suivre();
   repas.suivre();
   ecoutes.push(store.ecouterDoc("reglages", "categories", (d) => { listeCategories = Array.isArray(d.liste) ? d.liste : null; afficher(); redessinerCategories?.(); }, () => {}));
   chargerVisites();
@@ -991,8 +1006,6 @@ repas.init({ el, avatar, prenom, toast, ecrire, ouvrirFeuille, fermerFiche, jour
 });
 setInterval(() => { if (moi) repas.suivre(); }, 60000);   // nouveau vote après minuit
 document.addEventListener("visibilitychange", () => { if (!document.hidden && moi) repas.suivre(); });
-
-boite.init({ el, avatar, prenom, toast, ecrire, ouvrirFeuille, fermerFiche, moi: () => moi });
 
 cadeaux.init({
   el, dessin, avatar, prenom, toast, ecrire, demander, ouvrirFeuille, fermerFiche, agrandir, DESSIN_CADEAU,

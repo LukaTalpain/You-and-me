@@ -17,12 +17,16 @@ service cloud.firestore {
     match /notes/{id}  { allow read, write: if membre(); }
     match /envies/{id} { allow read, write: if membre(); }
 
-    // "Je t'aime" : un document par jour. Chacun ne peut écrire que SON champ, une seule fois par jour.
+    // "Je t'aime" : un document par jour. Chacun ne peut écrire que SON champ.
+    // On peut le redire (le nombre n augmente), mais l'heure et le thème du 1er restent fixes.
     match /jetaime/{jour} {
       allow read: if membre();
       allow create: if membre() && request.resource.data.keys().hasOnly([request.auth.uid]);
-      allow update: if membre() && !(request.auth.uid in resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([request.auth.uid]);
+      allow update: if membre()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in resource.data)
+            || (request.resource.data[request.auth.uid].t == resource.data[request.auth.uid].t
+                && request.resource.data[request.auth.uid].theme == resource.data[request.auth.uid].theme));
     }
 
     // Cadeaux : les personnes sont partagées.
