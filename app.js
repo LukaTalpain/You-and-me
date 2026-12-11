@@ -4,6 +4,7 @@ import * as tmdb from "./tmdb.js";
 import * as rawg from "./rawg.js";
 import * as coeur from "./coeur.js";
 import * as boite from "./boite.js";
+import * as repas from "./repas.js";
 
 // Petits dessins (icônes des onglets et des rubriques vides). Ce sont des textes fixes, écrits ici.
 const ICONES = {
@@ -271,7 +272,7 @@ function afficher(animer = false) {
       } });
     b.innerHTML = ICONES[cle];
     b.append(GROUPES[cle]?.nom || nom);
-    const nouv = groupe.some((g) => g !== onglet && lesNouveaux(g).some((i) => estNouveau(g, i)));
+    const nouv = groupe.some((g) => g !== onglet && lesNouveaux(g).some((i) => estNouveau(g, i))) || (cle === "restos" && repas.aMoiDeVoter());
     if (!actif && nouv) b.append(el("i", { className: "point", ariaLabel: "nouveau" }));
     return b;
   });
@@ -394,7 +395,17 @@ function afficher(animer = false) {
   const rienIci = el("p", { className: "rien", textContent: cherche ? `Rien ne correspond à « ${recherche[onglet].trim()} ».`
     : (filtre[onglet] === 1 ? "Tout est noté, bravo !" : "Rien de noté pour l'instant.") });
   const cartes = onglet === "films" && !cherche ? avecSagas(visibles, comparer) : visibles.map((i, n) => carte(onglet, i, n));
-  liste.replaceChildren(...(items.length
+  // Restos : bouton « Ce soir, on mange quoi ? » (notes d'envie) en haut de la liste.
+  const enTete = [];
+  if (onglet === "restos") {
+    const e = repas.etat();
+    const b = el("button", { type: "button", className: "bouton-repas", onclick: repas.ouvrir },
+      dessin(ICONES.restos, { className: "icone-repas" }),
+      el("span", {}, el("b", { textContent: "Ce soir, on mange quoi ?" }), el("small", { textContent: e.texte })));
+    if (e.tour) b.append(el("i", { className: "point-repas" }));
+    enTete.push(b);
+  }
+  liste.replaceChildren(...enTete, ...(items.length
     ? (visibles.length ? cartes : [rienIci])
     : [el("div", { className: "vide" }, dessin(DESSINS[r.dessin || onglet]), el("b", { textContent: titreVide }),
         el("p", { textContent: texteVide }),
@@ -728,7 +739,7 @@ function ouvrirFiche(cle, item) {
     };
     nouveau.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ajouterTag(); } });
     const dessinerTags = () => {
-      const proposes = [...new Set([...tousLesTags(), ...mesTags])];
+      const proposes = [...new Set([...tousLesTags(), ...mesTags, ...repas.CUISINES])];   // + les catégories Uber Eats
       puces.replaceChildren(...proposes.map((t) => el("button", { type: "button", textContent: t, className: mesTags.includes(t) ? "on" : "",
         onclick: () => { mesTags = mesTags.includes(t) ? mesTags.filter((x) => x !== t) : [...mesTags, t]; dessinerTags(); } })));
     };
@@ -856,7 +867,7 @@ function montrer(id) {
 function demarrer(utilisateur) {
   ecoutes.forEach((stop) => stop());
   ecoutes = []; donnees = {}; membres = {}; themes = {}; recherche = {}; sagasOuvertes = new Set();
-  coeur.arreter(); boite.arreter(); onglet = "coeur";
+  coeur.arreter(); boite.arreter(); repas.arreter(); onglet = "coeur";
   cadeaux.setPersonnes([]); cadeaux.setIdees([]); cadeaux.fermerPersonne();
   moi = utilisateur;
   fiche.close();
@@ -888,6 +899,7 @@ function demarrer(utilisateur) {
   }, erreur));
   coeur.suivreJour();
   boite.suivre();
+  repas.suivre();
   chargerVisites();
   montrer("app");
   afficher();
@@ -906,6 +918,16 @@ coeur.init({
   autreUid: () => Object.keys(membres).find((u) => u !== moi.uid) || null,
   rafraichir: () => { if (moi) afficher(); },
 });
+
+repas.init({ el, avatar, prenom, toast, ecrire, ouvrirFeuille, fermerFiche, jourParis: coeur.jourParis,
+  moi: () => moi,
+  autreUid: () => Object.keys(membres).find((u) => u !== moi.uid) || null,
+  tags: () => tousLesTags(),
+  restosAvecTag: (t) => (donnees.restos || []).filter((r) => (r.tags || []).includes(t)).map((r) => r.titre),
+  rafraichir: () => { if (moi) afficher(); },
+});
+setInterval(() => { if (moi) repas.suivre(); }, 60000);   // nouveau vote après minuit
+document.addEventListener("visibilitychange", () => { if (!document.hidden && moi) repas.suivre(); });
 
 boite.init({ el, avatar, prenom, toast, ecrire, ouvrirFeuille, fermerFiche, moi: () => moi });
 

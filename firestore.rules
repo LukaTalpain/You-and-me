@@ -55,6 +55,12 @@ service cloud.firestore {
       allow create: if membre() && maNoteSeulement({});
       allow update: if membre() && maNoteSeulement(resource.data.ratings);
     }
+    // Notes d'envie du repas : un document par jour, chacun n'écrit (ou n'efface) que SON champ.
+    match /repas/{jour} {
+      allow read: if membre();
+      allow create: if membre() && request.resource.data.keys().hasOnly([request.auth.uid]);
+      allow update: if membre() && request.resource.data.diff(resource.data).affectedKeys().hasOnly([request.auth.uid]);
+    }
     // Boîte à idées pour améliorer l'app. Lecture publique (choix de Luka) pour que Claude puisse
     // les lire sans compte. SEULEMENT cette collection : tout le reste demande d'être connecté.
     match /suggestions/{id} {
