@@ -1,5 +1,6 @@
 // Boîte à idées pour améliorer l'app. Chacun écrit ses idées ici (collection "suggestions"),
-// puis un bouton les envoie d'un coup à Claude (feuille de partage de l'iPhone, ou copie).
+// Claude peut lire cette collection directement (lecture publique, voir firestore.rules) :
+// il suffit de lui demander « quoi de neuf dans les idées ». Rien à envoyer.
 import * as store from "./store.js";
 
 let c = null;
@@ -50,13 +51,12 @@ function dessiner() {
       onclick: () => c.ecrire(store.supprimer("suggestions", i.id)) }));
     return d;
   };
-  const bouton = el("button", { type: "button", className: "principal", disabled: !att.length, onclick: envoyer },
-    att.length ? `📨 Envoyer à Claude (${att.length})` : "Rien à envoyer pour l'instant");
   liste.replaceChildren(
-    ...(att.length ? att.map(ligne) : [el("p", { className: "sous", textContent: "Aucune idée en attente. Écris la première !" })]),
-    bouton,
-    el("p", { className: "sous petit", textContent: "Ouvre le partage : choisis l'app Claude (ou Messages pour Luka). Sinon le texte est copié, il suffit de le coller." }));
-  if (envoyees.length) liste.append(el("details", {}, el("summary", { textContent: `Déjà envoyées (${idees.filter((i) => i.envoye).length})` }), ...envoyees.map(ligne)));
+    ...(att.length ? att.map(ligne) : [el("p", { className: "sous", textContent: "Aucune idée pour l'instant. Écris la première !" })]),
+    el("p", { className: "bandeau-claude", textContent: "✅ Chaque idée enregistrée, Claude la voit. Luka n'a qu'à lui demander « quoi de neuf dans les idées ? »" }),
+    el("details", {}, el("summary", { textContent: "Copier le texte quand même" }),
+      el("button", { type: "button", textContent: "📋 Copier / partager les idées", disabled: !att.length, onclick: envoyer })));
+  if (envoyees.length) liste.append(el("details", {}, el("summary", { textContent: `Déjà traitées (${idees.filter((i) => i.envoye).length})` }), ...envoyees.map(ligne)));
 }
 
 export function ouvrir() {
@@ -65,7 +65,7 @@ export function ouvrir() {
   liste = el("div", { className: "liste-idees-app" });
   const contenu = [
     el("h3", { textContent: "💡 Idées pour l'app", tabIndex: -1, autofocus: true }),
-    el("p", { className: "sous", textContent: "Notez ici ce que vous voulez changer ou ajouter. Quand vous êtes prêts, envoyez tout d'un coup." }),
+    el("p", { className: "sous", textContent: "Notez ici ce que vous voulez changer ou ajouter dans l'app. Claude les lit directement." }),
     el("label", {}, "Nouvelle idée", champ),
     el("div", { className: "actions" },
       el("button", { type: "button", textContent: "Fermer", onclick: c.fermerFiche }),

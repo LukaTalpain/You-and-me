@@ -831,7 +831,7 @@ function ouvrirProfil() {
       el("button", { type: "button", textContent: "Annuler", onclick: annuler }),
       el("button", { className: "principal", textContent: "Enregistrer" })),
     el("button", { type: "button", className: "bascule bouton-idees", onclick: () => { annuler(); setTimeout(boite.ouvrir, 250); } },
-      el("span", {}, "💡 Idées pour l'app", el("small", { textContent: "Notez vos idées, puis envoyez-les à Claude d'un coup" })), el("span", { className: "fleche", textContent: "›" })),
+      el("span", {}, "💡 Idées pour l'app", el("small", { textContent: "Notez vos idées, Claude les lit directement" })), el("span", { className: "fleche", textContent: "›" })),
     el("button", { type: "button", className: "supprimer", textContent: "Se déconnecter", onclick: async () => {
       annuler();
       if (await demander({ titre: "Se déconnecter ?", texte: "Il faudra remettre ton e-mail et ton mot de passe.", oui: "Déconnexion" })) store.deconnecter();
