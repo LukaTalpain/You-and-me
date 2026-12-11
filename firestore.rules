@@ -65,9 +65,11 @@ service cloud.firestore {
     match /reglages/{id} { allow read, write: if membre(); }
     // Boîte à idées pour améliorer l'app. Lecture publique (choix de Luka) pour que Claude puisse
     // les lire sans compte. SEULEMENT cette collection : tout le reste demande d'être connecté.
+    // Suppression publique aussi (choix de Luka) : Claude retire les idées une fois faites.
+    // Personne sans compte ne peut ni créer ni modifier une idée.
     match /suggestions/{id} {
-      allow read: if true;
-      allow write: if membre();
+      allow read, delete: if true;
+      allow create, update: if membre();
     }
   }
 }

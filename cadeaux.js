@@ -9,6 +9,7 @@ let ouverte = null;      // id de la personne affichée, ou null pour la grille
 let vueAchetes = false;  // false = idées à offrir, true = déjà achetées
 let tableau = null;      // tableau ouvert (comme Pinterest) dans la personne, ou null = toutes les idées
 let tri = localStorage.getItem("nous2-tri-cadeaux") || "envie";
+let toutVoir = localStorage.getItem("nous2-cadeaux-tout") === "1";   // montrer aussi les idées rangées dans les tableaux
 const TRIS = [["envie", "♥ Envie"], ["prix+", "Prix ↑"], ["prix-", "Prix ↓"], ["az", "A → Z"]];
 const MAX_PHOTOS = 15;
 const BUDGET_PHOTOS = 850000;   // en caractères, pour toutes les photos d'une idée (une fiche Firestore = 1 Mo max)
@@ -96,7 +97,7 @@ export function afficher(liste, animer) {
   const toutes = ideesDe(p.id);
   const aOffrir = toutes.filter((i) => !i.achete), achetees = toutes.filter((i) => i.achete);
   const deLaVue = vueAchetes ? achetees : aOffrir;
-  const montrees = trier(deLaVue.filter((i) => tableauDe(p, i) === tableau));
+  const montrees = trier(toutVoir ? deLaVue : deLaVue.filter((i) => tableauDe(p, i) === tableau));
 
   const hero = el("div", { className: "hero" },
     el("span", { className: "pastille", textContent: p.emoji || "🎁", style: `background:${FONDS[hache(p.nom) % FONDS.length]}` }),
@@ -134,16 +135,16 @@ export function afficher(liste, animer) {
   }).filter((x) => !vueAchetes || !x.vide).map((x) => x.carte);
   if (!vueAchetes) cartesT.push(el("button", { type: "button", className: "carte tableau ajout", onclick: () => ficheTableau(p, null) },
     el("span", { textContent: "＋" }), el("b", { textContent: tableau ? "Sous-tableau" : "Nouveau tableau" }), el("span", { className: "sous", textContent: "bijoux, vêtements…" })));
-  const blocT = cartesT.length ? [el("div", { className: "grille-tableaux" }, ...cartesT)] : [];
+  const blocT = cartesT.length && !toutVoir ? [el("div", { className: "grille-tableaux" }, ...cartesT)] : [];
 
-  // Choix du tri.
-  const barreTri = montrees.length > 1 ? [el("div", { className: "tri tri-cadeaux" }, ...TRIS.map(([cle, nom]) => el("button", { type: "button", textContent: nom,
-    className: cle === tri ? "on" : "", ariaPressed: String(cle === tri),
-    onclick: () => { tri = cle; localStorage.setItem("nous2-tri-cadeaux", cle); c.rafraichir(true); } })))] : [];
+  // Un seul bouton « Filtre » : le tri, et « Tout voir » (même les idées rangées dans les tableaux).
+  const resume = [TRIS.find(([k]) => k === tri)?.[1], toutVoir ? "tout voir" : ""].filter(Boolean).join(" · ");
+  const barreTri = deLaVue.length ? [el("div", { className: "tri" }, el("button", { type: "button", className: "bouton-filtre" + (toutVoir ? " on" : ""), onclick: ficheFiltre },
+    el("span", { textContent: "⚙︎ Filtre" }), el("small", { textContent: resume })))] : [];
 
-  const contenu = montrees.length ? montrees.map(carteIdee)
+  const contenu = montrees.length ? montrees.map((i) => carteIdee(i, p))
     : actuel ? [el("p", { className: "rien", textContent: vueAchetes ? "Rien d'acheté dans ce tableau." : "Aucune idée dans ce tableau. Ajoutez-en avec le bouton +" })]
-    : deLaVue.length ? []
+    : deLaVue.length && !toutVoir ? []
     : [el("p", { className: "rien", textContent: vueAchetes ? "Rien d'acheté pour l'instant." : (toutes.length ? "Tout est acheté, bravo !" : `Aucune idée pour ${p.nom}. Ajoutez-en avec le bouton +`) })];
   liste.replaceChildren(...(actuel ? [] : [hero]), seg, ...haut, ...blocT, ...barreTri, ...contenu);
   if (toutes.some((i) => i.secret && i.auteur === c.moi().uid))
@@ -178,7 +179,46 @@ function grille(liste) {
   liste.replaceChildren(el("div", { className: "grille" }, ...cartes));
 }
 
-function carteIdee(i) {
+// Fiche « Filtre » des cadeaux.
+function ficheFiltre() {
+  const { el } = c;
+  const corps = el("div", { className: "corps-filtre" });
+  const dessiner = () => {
+    const puce = (texte, on, faire) => el("button", { type: "button", textContent: texte, className: on ? "on" : "", ariaPressed: String(on),
+      onclick: () => { faire(); localStorage.setItem("nous2-tri-cadeaux", tri); localStorage.setItem("nous2-cadeaux-tout", toutVoir ? "1" : "0"); dessiner(); c.rafraichir(); } });
+    corps.replaceChildren(
+      el("div", { className: "groupe" }, "Trier par", el("div", { className: "puces" }, ...TRIS.map(([k, nom]) => puce(nom, k === tri, () => { tri = k; })))),
+      el("div", { className: "groupe" }, "Afficher", el("div", { className: "puces" },
+        puce("📌 Par tableaux", !toutVoir, () => { toutVoir = false; }),
+        puce("👀 Tout voir", toutVoir, () => { toutVoir = true; tableau = null; }))),
+      el("p", { className: "sous", textContent: "« Tout voir » montre toutes les idées d'un coup, même celles rangées dans les tableaux." }));
+  };
+  dessiner();
+  c.ouvrirFeuille([el("h3", { textContent: "Filtre", tabIndex: -1, autofocus: true }), corps,
+    el("div", { className: "actions" }, el("button", { className: "principal", textContent: "Voir" }))], () => { c.fermerFiche(); c.rafraichir(true); });
+}
+
+// Petite fiche pour ranger une idée dans un tableau en un toucher.
+function ficheRanger(i, p) {
+  const { el } = c;
+  const actuel = tableauDe(p, i);
+  const choix = (id, texte, niveau = 0) => el("button", { type: "button", className: "choix-tableau" + (id === actuel ? " on" : ""), style: `--niveau:${niveau}`,
+    textContent: texte, onclick: () => {
+      if (id !== actuel) c.ecrire(store.modifier("idees", i.id, { tableau: id || "" }));
+      c.fermerFiche();
+      c.toast(id ? `Rangé dans « ${tableauxDe(p).find((t) => t.id === id).nom} » 📌` : "Retiré des tableaux");
+    } });
+  const niveau = (t) => (parentDe(p, t) ? 1 + niveau(tableauxDe(p).find((x) => x.id === parentDe(p, t))) : 0);
+  const liste = tousEnOrdre(p);
+  c.ouvrirFeuille([
+    el("h3", { textContent: `Ranger « ${i.titre} »`, tabIndex: -1, autofocus: true }),
+    ...(liste.length ? [el("div", { className: "liste-tableaux" }, choix(null, "Aucun tableau (toutes les idées)"), ...liste.map((t) => choix(t.id, "📌 " + t.nom, niveau(t))))]
+      : [el("p", { className: "sous", textContent: "Pas encore de tableau. Crée-en un avec « ＋ Nouveau tableau », en haut de la liste." })]),
+    el("div", { className: "actions" }, el("button", { type: "button", textContent: "Fermer", onclick: c.fermerFiche })),
+  ], () => c.fermerFiche());
+}
+
+function carteIdee(i, p) {
   const { el } = c;
   const carte = el("div", { className: "carte idee" + (i.achete ? " achetee" : ""), role: "button", tabIndex: 0, onclick: () => ficheIdee(i) },
     el("span", { className: "emoji", textContent: i.emoji || "🎁" }),
@@ -192,6 +232,10 @@ function carteIdee(i) {
   }
   if (i.envie) meta.append(el("span", { className: "coeurs", textContent: "♥".repeat(i.envie) }));
   if (i.secret) meta.append(el("span", { className: "tag secret", textContent: "🔒 secret" }));
+  // 📌 Ranger : déplacer l'idée dans un tableau en un toucher.
+  const sonTableau = tableauxDe(p).find((t) => t.id === tableauDe(p, i));
+  meta.append(el("button", { type: "button", className: "ranger", textContent: "📌 " + (sonTableau ? sonTableau.nom : "Ranger"),
+    onclick: (e) => { e.stopPropagation(); ficheRanger(i, p); } }));
   if (i.achete) meta.append(el("span", { className: "tag achete", textContent: "✓ acheté" + (i.achete !== true ? " par " + c.prenom(i.achete) : "") }));
   carte.append(meta);
   // Photos : les 3 premières bien visibles, les autres regroupées dans « +N ». Un toucher les montre toutes en grand.
@@ -377,10 +421,10 @@ function ficheIdee(i, pers) {
     el("h3", { textContent: i ? i.titre : `Nouvelle idée pour ${p.nom}`, tabIndex: -1, autofocus: !!i }),
     el("div", { className: "tete-emoji" }, saisie, el("div", { style: "flex:1" }, lTitre)),
     rangee,
+    lTableau,
     el("div", { className: "groupe" }, "Budget", budgets),
     el("div", { className: "deux-col" }, lPrix, lLieu),
     lLien,
-    lTableau,
     blocPhotos,
     el("div", { className: "deux-col" }, lTaille, lPour),
     el("div", { className: "bascule" }, el("span", {}, "Envie", el("small", { textContent: "À quel point ça plairait" })), coeurs),
