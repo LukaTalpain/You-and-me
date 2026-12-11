@@ -469,3 +469,39 @@ dialog.grand[open] > div { animation: zoom .3s cubic-bezier(.2, .9, .3, 1.2); }
 .galerie { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 16px; background: var(--champ); scrollbar-width: none; }
 .galerie img { flex: 0 0 100%; width: 100%; max-height: 62dvh; object-fit: contain; scroll-snap-align: center; }
 .num-photo { font-weight: 700; }
+
+/* Bouton « Filtre » (restos, films, séries, jeux, cadeaux) */
+.bouton-filtre { display: flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-radius: 99px; background: var(--champ); color: var(--texte); font-size: 14px; font-weight: 700; max-width: 100%; }
+.bouton-filtre small { color: var(--doux); font-weight: 500; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bouton-filtre.on { box-shadow: 0 0 0 2px var(--accent); }
+.corps-filtre { display: grid; gap: 14px; }
+.corps-filtre .puces { display: flex; flex-wrap: wrap; gap: 6px; }
+.corps-filtre .puces button { padding: 8px 12px; border-radius: 99px; }
+
+/* Recherche TMDB : barre qui avance */
+.barre-recherche { height: 4px; margin: 0 10px 8px; border-radius: 99px; background: var(--champ); overflow: hidden; }
+.barre-recherche i { display: block; height: 100%; width: 0; background: var(--degrade); transition: width .1s linear; }
+
+/* Carte retrouvée après « Rangée dans Séries » */
+.eclair { animation: eclair 2.4s ease; }
+@keyframes eclair { 0%, 60% { box-shadow: 0 0 0 3px var(--accent), var(--ombre); } 100% { box-shadow: var(--ombre); } }
+#toast.cliquable { cursor: pointer; font-weight: 700; }
+
+/* Saga : films qui manquent */
+.manquants { display: grid; gap: 8px; }
+.manquant { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; }
+.manquant img, .manquant .sans-affiche { width: 36px; height: 54px; border-radius: 7px; object-fit: cover; background: var(--champ); display: grid; place-items: center; cursor: zoom-in; }
+.manquant b { display: block; font-size: 14px; }
+.manquant small { color: var(--doux); font-size: 12px; }
+.ajouter-manquant { width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--degrade); color: #fff; font-size: 18px; }
+
+/* Cadeaux : ranger dans un tableau */
+.ranger { padding: 2px 8px; border-radius: 99px; background: var(--haut); color: var(--accent); font-size: 12px; font-weight: 700; }
+.liste-tableaux { display: grid; gap: 6px; }
+.choix-tableau { text-align: left; padding: 11px 14px; margin-left: calc(var(--niveau, 0) * 18px); border-radius: 14px; background: var(--champ); font-weight: 600; }
+.choix-tableau.on { background: var(--texte); color: var(--fond); }
+
+/* Je t'aime : total à deux */
+.total-jetaime { display: flex; align-items: baseline; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--doux); }
+.total-jetaime b { font-size: 30px; background: var(--degrade); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.suggestion img { width: 46px; height: 69px; cursor: zoom-in; }

@@ -151,7 +151,10 @@ function compteur(moiUid, autre) {
   let phrase = "Personne ne l'a encore dit… à vous de jouer ❤️";
   if (max) phrase = meneurs.length > 1 ? "Égalité parfaite, vous êtes trop mignons 🥹"
     : `${prenom(meneurs[0])} le dit en premier le plus souvent 💁‍♀️ (${max - Math.min(...gens.map(nb))} de plus)`;
+  // Total de tous les « je t'aime » dits, Luka + Chloé ensemble (un par personne et par jour).
+  const ensemble = Object.values(jours).reduce((x, y) => x + y, 0);
   return el("div", { className: "carte compteur" },
+    el("div", { className: "total-jetaime" }, el("b", { textContent: ensemble }), el("span", { textContent: `« je t'aime » dits au total, à vous deux ❤️` })),
     el("p", { className: "titre-compteur", textContent: "Qui dit « je t'aime » en premier ?" }),
     el("div", { className: "scores" }, ...colonnes),
     el("p", { className: "sous", textContent: phrase }));

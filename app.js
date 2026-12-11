@@ -78,6 +78,10 @@ const ICONES_JEUX = ["🎮", "🕹️", "👾", "🧩", "♟️", "🎲", "🃏"
 // Tri des listes notées, gardé sur le téléphone : "note", "az" ou "date".
 const TRIS = [["note", "★ Note"], ["az", "A → Z"], ["date", "Récents"]];
 const triDe = (cle) => localStorage.getItem("nous2-tri-" + cle) || "note";
+let pasNote = {};        // { rubrique: true } = seulement ce que je n'ai pas encore noté
+let genreChoisi = {};    // { rubrique: "Thriller" } (films, séries)
+// Ma note sur une carte : l'envie avant de l'avoir vu, la note après.
+const maNote = (r, i) => ((r.aVu && !estVu(i) ? i.envie : i.ratings) || {})[moi.uid] || 0;
 let recherche = {};      // { rubrique: texte de la barre de recherche }
 let sagasOuvertes = new Set();
 // Catégories des restos (= cuisines du vote) : liste partagée dans reglages/categories.
@@ -179,9 +183,12 @@ function el(tag, attrs = {}, ...enfants) {
 // Pour les dessins fixes ci-dessus uniquement (jamais pour un texte tapé par vous).
 const dessin = (svg, attrs = {}) => Object.assign(el("span", attrs), { innerHTML: svg });
 
-function toast(message) {
+// action (facultatif) : ce qui se passe quand on touche le message.
+function toast(message, action) {
   const t = $("#toast");
-  t.textContent = message;
+  t.textContent = message + (action ? "  ›" : "");
+  t.classList.toggle("cliquable", !!action);
+  t.onclick = action ? () => { t.hidden = true; action(); } : null;
   t.hidden = false;
   clearTimeout(toast.minuteur);
   toast.minuteur = setTimeout(() => (t.hidden = true), 4000);
@@ -291,7 +298,7 @@ function carteSansBadge(col, item, index) {
     ligne.append(el("span", {}, avatar(uid), notes[uid] ? etoiles(notes[uid]) : el("span", { className: "sous", textContent: enAttente ? "pas d'envie notée" : "pas encore noté" })));
   }
   c.append(ligne);
-  const etiq = [...(item.tags || [])];
+  const etiq = [...(item.tags || []), ...(r.tmdb ? item.genres || [] : [])];
   if (col === "jeux") {
     if (MODES[item.mode]) etiq.push(MODES[item.mode]);
     if (item.avec?.length) etiq.push("avec " + item.avec.join(", "));
@@ -310,6 +317,47 @@ function carteSansBadge(col, item, index) {
     c.append(vu);
   }
   return c;
+}
+
+// Fiche « Filtre » : trier par…, seulement ce que je n'ai pas noté, genre.
+function ficheFiltre(cle, items) {
+  const r = RUBRIQUES[cle];
+  const corps = el("div", { className: "corps-filtre" });
+  const dessiner = () => {
+    const tri = triDe(cle);
+    const genres = r.tmdb ? [...new Set(items.flatMap((i) => i.genres || []))].sort((a, b) => a.localeCompare(b, "fr")) : [];
+    const puce = (texte, on, faire) => el("button", { type: "button", textContent: texte, className: on ? "on" : "", ariaPressed: String(on), onclick: () => { faire(); dessiner(); afficher(); } });
+    corps.replaceChildren(
+      el("div", { className: "groupe" }, "Trier par", el("div", { className: "puces" }, ...TRIS.map(([c, nom]) => puce(nom, c === tri, () => localStorage.setItem("nous2-tri-" + cle, c))))),
+      el("div", { className: "groupe" }, "Afficher", el("div", { className: "puces" },
+        puce("Tout", !pasNote[cle], () => { pasNote[cle] = false; }),
+        puce("Pas encore noté par moi", !!pasNote[cle], () => { pasNote[cle] = true; }))),
+      ...(genres.length ? [el("div", { className: "groupe" }, "Genre", el("div", { className: "puces genres" },
+        puce("Tous", !genreChoisi[cle], () => { genreChoisi[cle] = null; }),
+        ...genres.map((g) => puce(g, genreChoisi[cle] === g, () => { genreChoisi[cle] = genreChoisi[cle] === g ? null : g; }))))] : []));
+  };
+  dessiner();
+  ouvrirFeuille([el("h3", { textContent: "Filtre", tabIndex: -1, autofocus: true }), corps,
+    el("div", { className: "actions" },
+      el("button", { type: "button", textContent: "Tout remettre", onclick: () => { localStorage.removeItem("nous2-tri-" + cle); pasNote[cle] = false; genreChoisi[cle] = null; dessiner(); afficher(); } }),
+      el("button", { className: "principal", textContent: "Voir" }))], () => { fermerFiche(); afficher(true); });
+}
+
+// Aller à un élément (après « Rangée dans Séries » par ex.) : change d'onglet, montre la carte et la fait briller.
+function allerA(cle, titre) {
+  marquerVu(onglet); cadeaux.fermerPersonne();
+  onglet = cle; filtre[cle] = 0; recherche[cle] = ""; pasNote[cle] = false; genreChoisi[cle] = null;
+  $("#recherche").dataset.pour = "";
+  let essais = 0;
+  const chercher = () => {
+    const item = itemsDe(cle).filter((i) => i.titre === titre).sort((a, b) => (b.cree || 0) - (a.cree || 0))[0];
+    if (item?.saga?.id) sagasOuvertes.add(item.saga.id);
+    afficher(true);
+    const carte = [...document.querySelectorAll("#liste .carte")].find((c) => c.querySelector("h2")?.textContent === titre && !c.classList.contains("saga"));
+    if (carte) { carte.scrollIntoView({ behavior: "smooth", block: "center" }); carte.classList.add("eclair"); setTimeout(() => carte.classList.remove("eclair"), 2400); }
+    else if (essais++ < 10) setTimeout(chercher, 300);   // le temps que l'ajout arrive
+  };
+  chercher();
 }
 
 function afficher(animer = false) {
@@ -386,7 +434,7 @@ function afficher(animer = false) {
   }
   $("#btn-modifier").hidden = true;
   $("#btn-profil").hidden = false;
-  if (r.tmdb) sagasManquantes(itemsDe(onglet));
+  if (r.tmdb) sagasManquantes(donnees.films || []);
   if (onglet === "restos") redessinerCategories?.();
 
   // Tri. Note : le plus d'étoiles en haut (moyenne de nous deux), les non notés en bas.
@@ -417,8 +465,11 @@ function afficher(animer = false) {
     champRecherche.placeholder = "Rechercher dans " + r.nom.toLowerCase() + "…";
   }
   if (r.notes) {
-    $("#tri").replaceChildren(...TRIS.map(([cle, nom]) => el("button", { type: "button", textContent: nom, className: cle === tri ? "on" : "",
-      ariaPressed: String(cle === tri), onclick: () => { localStorage.setItem("nous2-tri-" + onglet, cle); afficher(true); } })));
+    // Un seul bouton « Filtre » qui ouvre le choix du tri et des filtres (idée de Chloé).
+    const actifs = (pasNote[onglet] ? 1 : 0) + (genreChoisi[onglet] ? 1 : 0);
+    const resume = [TRIS.find(([c]) => c === tri)[1], pasNote[onglet] ? "pas noté par moi" : "", genreChoisi[onglet] || ""].filter(Boolean).join(" · ");
+    $("#tri").replaceChildren(el("button", { type: "button", className: "bouton-filtre" + (actifs ? " on" : ""), onclick: () => ficheFiltre(onglet, items) },
+      el("span", { textContent: "⚙︎ Filtre" }), el("small", { textContent: resume })));
   }
 
   const barreFiltres = $("#filtres");
@@ -450,6 +501,10 @@ function afficher(animer = false) {
     if (onglet === "restos") rangeeTags.prepend(el("button", { type: "button", className: "gerer-tags", ariaLabel: "Gérer les catégories", textContent: puces.length ? "⚙" : "⚙ Catégories", onclick: gererCategories }));
   }
 
+  // Filtre : pas encore noté par moi, genre.
+  if (r.notes && pasNote[onglet]) visibles = visibles.filter((i) => !maNote(r, i));
+  if (r.tmdb && genreChoisi[onglet]) visibles = visibles.filter((i) => (i.genres || []).includes(genreChoisi[onglet]));
+
   // Recherche : sans accents ni majuscules, dans le titre, les détails et le commentaire.
   const cherche = simplifier(recherche[onglet] || "");
   if (cherche) visibles = visibles.filter((i) => simplifier([i.titre, i.details, i.commentaire, i.saga?.nom, ...(i.tags || [])].join(" ")).includes(cherche));
@@ -459,7 +514,7 @@ function afficher(animer = false) {
   const [titreVide, texteVide, boutonVide] = r.vide;
   const rienIci = el("p", { className: "rien", textContent: cherche ? `Rien ne correspond à « ${recherche[onglet].trim()} ».`
     : (filtre[onglet] === 1 ? "Tout est noté, bravo !" : "Rien de noté pour l'instant.") });
-  const cartes = onglet === "films" && !cherche ? avecSagas(visibles, comparer) : visibles.map((i, n) => carte(onglet, i, n));
+  const cartes = onglet === "films" && !cherche && !pasNote.films && !genreChoisi.films ? avecSagas(visibles, comparer) : visibles.map((i, n) => carte(onglet, i, n));
   // Restos : bouton « Ce soir, on mange quoi ? » (notes d'envie) en haut de la liste.
   const enTete = [];
   if (onglet === "appli" && items.length) enTete.push(el("p", { className: "bandeau-claude", textContent: "✅ Claude voit chaque idée. Luka n'a qu'à lui demander « quoi de neuf dans les idées ? »" }));
@@ -480,7 +535,11 @@ function afficher(animer = false) {
 
 // A → Z : sans « Le / La / Les / The » au début, sans accents.
 const simplifier = tmdb.simple;
-const cleAZ = (i) => simplifier(i.titre).replace(/^(le |la |les |l'|the |un |une )/, "");
+// Clé pour le tri A → Z : sans accents, sans « Le / La / The… », sans ponctuation au début (guillemets, « … »).
+const cleTexte = (t) => simplifier(t || "").replace(/^[^a-z0-9]+/, "").replace(/^(le |la |les |l'|l |the |un |une |a )/, "").replace(/^[^a-z0-9]+/, "");
+const cleAZ = (i) => cleTexte(i.titre);
+// « Alien - Saga », « Collection Harry Potter », « La saga Indiana Jones » → le nom seul.
+const nomSaga = (n) => (n || "").replace(/\s*[-–—:]?\s*(la |the )?(saga|collection|trilogie|trilogy)$/i, "").replace(/^(la |the )?(saga|collection|trilogie)\s*(de |des |du |d')?\s*/i, "").trim() || n;
 
 // Barre de recherche : on ne redessine que la liste (le champ garde le clavier ouvert).
 $("#recherche").addEventListener("input", (e) => { recherche[onglet] = e.target.value; afficher(); });
@@ -498,22 +557,21 @@ function avecSagas(films, comparer) {
     if (!groupe || groupe.length < 2) { blocs.push([f]); continue; }
     if (vus.has(f.saga.id)) continue;
     vus.add(f.saga.id);
-    blocs.push(groupe.sort((a, b) => (a.annee || "9999").localeCompare(b.annee || "9999") || cleAZ(a).localeCompare(cleAZ(b), "fr")));
+    // Dans la saga : de A à Z si ce tri est choisi, sinon dans l'ordre de sortie.
+    blocs.push(groupe.sort((a, b) => triDe("films") === "az" ? cleAZ(a).localeCompare(cleAZ(b), "fr", { numeric: true })
+      : (a.annee || "9999").localeCompare(b.annee || "9999") || cleAZ(a).localeCompare(cleAZ(b), "fr")));
   }
-  // En A → Z, la saga se range à son nom (« Le Seigneur des anneaux » à S).
+  // En A → Z, la saga se range à son nom tel qu'il est affiché (« Le Seigneur des anneaux » à S).
   const tri = triDe("films");
-  if (tri === "az") blocs.sort((a, b) => {
-    const ca = a.length > 1 ? simplifier(a[0].saga.nom).replace(/^(le |la |les |l'|the )/, "") : cleAZ(a[0]);
-    const cb = b.length > 1 ? simplifier(b[0].saga.nom).replace(/^(le |la |les |l'|the )/, "") : cleAZ(b[0]);
-    return ca.localeCompare(cb, "fr", { numeric: true });
-  });
+  const cleBloc = (b) => (b.length > 1 ? cleTexte(nomSaga(b[0].saga.nom)) : cleAZ(b[0]));
+  if (tri === "az") blocs.sort((a, b) => cleBloc(a).localeCompare(cleBloc(b), "fr", { numeric: true }));
   const sortie = [];
   let n = 0;
   for (const bloc of blocs) {
     if (bloc.length === 1) { sortie.push(carte("films", bloc[0], n++)); continue; }
     const id = bloc[0].saga.id;
     const ouverte = sagasOuvertes.has(id);
-    const nom = bloc[0].saga.nom.replace(/\s*[-–—]\s*(la )?(saga|collection)$/i, "").replace(/^(saga|collection)\s*/i, "");
+    const nom = nomSaga(bloc[0].saga.nom);
     const vus = bloc.filter(estVu).length;
     const nouv = bloc.some((f) => estNouveau("films", f));
     const tete = el("div", { className: "carte saga" + (ouverte ? " ouverte" : "") + (nouv && !ouverte ? " nouvelle" : ""), role: "button", tabIndex: 0,
@@ -525,25 +583,62 @@ function avecSagas(films, comparer) {
       el("span", { className: "fleche", textContent: "›" }));
     if (nouv && !ouverte) tete.append(el("span", { className: "nouveau", textContent: "nouveau" }));
     sortie.push(tete);
-    if (ouverte) for (const f of bloc) { const c = carte("films", f, n++); c.classList.add("dans-saga"); sortie.push(c); }
+    if (ouverte) {
+      for (const f of bloc) { const c = carte("films", f, n++); c.classList.add("dans-saga"); sortie.push(c); }
+      const m = filmsManquants(bloc);
+      if (m) sortie.push(m);
+    }
   }
   return sortie;
 }
 
 // Pour les films ajoutés avec TMDB : on demande une fois à TMDB s'ils font partie d'une saga.
 const sagasDemandees = new Set();
+// Films et séries de TMDB à qui il manque la saga ou les genres : on va les chercher une fois.
+// Une saga choisie à la main (ou « aucune ») n'est jamais remplacée.
 function sagasManquantes(films) {
   if (!tmdb.actif) return;
-  const a = films.filter((f) => f.tmdbId && f.tmdbType === "movie" && f.saga === undefined && !sagasDemandees.has(f.id)).slice(0, 8);
+  const a = films.filter((f) => f.tmdbId && ((f.tmdbType === "movie" && f.saga === undefined) || f.genres === undefined) && !sagasDemandees.has(f.id)).slice(0, 8);
   for (const f of a) {
     sagasDemandees.add(f.id);
-    tmdb.saga(f.tmdbId).then((s) => store.modifier("films", f.id, { saga: s })).catch(() => {});
+    tmdb.details(f.tmdbType, f.tmdbId).then((d) => {
+      const maj = {};
+      if (f.genres === undefined) maj.genres = d.genres;
+      if (f.tmdbType === "movie" && f.saga === undefined) maj.saga = d.saga;
+      return store.modifier("films", f.id, maj);
+    }).catch(() => {});
   }
+}
+
+// Saga ouverte : les films de la saga TMDB qu'on n'a pas encore, avec un bouton pour les ajouter.
+const partiesSaga = new Map();   // id de saga → liste TMDB (ou promesse)
+function filmsManquants(bloc) {
+  const id = bloc[0].saga.id;
+  if (!tmdb.actif || typeof id !== "number") return null;
+  if (!partiesSaga.has(id)) partiesSaga.set(id, tmdb.filmsDeLaSaga(id).then((l) => { partiesSaga.set(id, l); afficher(); }).catch(() => partiesSaga.set(id, [])));
+  const l = partiesSaga.get(id);
+  if (!Array.isArray(l)) return null;
+  const deja = new Set((donnees.films || []).map((f) => f.tmdbId));
+  const manquent = l.filter((f) => !deja.has(f.tmdbId));
+  if (!manquent.length) return null;
+  return el("div", { className: "carte manquants dans-saga" },
+    el("b", { textContent: `Il en manque ${manquent.length} dans la saga` }),
+    ...manquent.map((f) => el("div", { className: "manquant" },
+      f.poster ? el("img", { src: f.poster, alt: "Agrandir l'affiche", loading: "lazy", onclick: () => agrandir(f) }) : el("span", { className: "sans-affiche", textContent: "🎬" }),
+      el("span", {}, el("b", { textContent: f.titre }), el("small", { textContent: [f.annee, ...f.genres].filter(Boolean).join(" · ") })),
+      el("button", { type: "button", className: "ajouter-manquant", ariaLabel: "Ajouter " + f.titre, textContent: "＋", onclick: (e) => {
+        e.currentTarget.disabled = true;
+        ecrire(store.creer("films", { titre: f.titre, details: f.annee, commentaire: "", tmdbId: f.tmdbId, tmdbType: "movie", poster: f.poster, annee: f.annee,
+          genres: f.genres, saga: bloc[0].saga, serie: false, vu: false, ratings: {}, envie: {}, auteur: moi.uid, cree: Date.now() }));
+        toast(`« ${f.titre} » ajouté 🎬`);
+      } }))));
 }
 
 // ---------- Affiche en grand + où regarder ----------
 const grand = $("#grand");
 grand.addEventListener("click", (e) => { if (e.target === grand || e.target.closest(".fermer")) grand.close(); });
+const lienJustWatch = (titre) => el("a", { href: "https://www.justwatch.com/fr/recherche?q=" + encodeURIComponent(titre || ""), target: "_blank", rel: "noopener",
+  className: "lien-tmdb", textContent: "Chercher sur JustWatch (gratuit et payant) ›" });
 function agrandir(item) {
   const corps = [el("button", { type: "button", className: "fermer", ariaLabel: "Fermer", textContent: "✕" })];
   let galerie = null;
@@ -575,17 +670,20 @@ function agrandir(item) {
     const ou = el("div", { className: "ou-regarder" }, el("b", { textContent: "Où le regarder en France" }), el("p", { className: "sous chargeur", textContent: "Je cherche…" }));
     corps.push(ou);
     tmdb.plateformes(item.tmdbType, item.tmdbId).then((p) => {
-      const blocs = [["🆓 Gratuit", p.gratuit], ["📺 Avec un abonnement", p.abonnement], ["💶 Location ou achat", p.location]]
+      const blocs = [["🆓 Gratuit", p.gratuit], ["📺 Avec un abonnement (payant)", p.abonnement], ["💶 À louer (payant à l'unité)", p.location], ["🛒 À acheter (payant)", p.achat]]
         .filter(([, l]) => l.length).map(([nom, l]) => el("div", { className: "plateformes" }, el("span", { className: "libelle", textContent: nom }),
           el("div", { className: "logos" }, ...l.map((x) => el("span", { className: "plateforme" },
             x.logo ? el("img", { src: x.logo, alt: "", loading: "lazy" }) : null, x.nom)))));
       ou.replaceChildren(ou.firstChild, ...(blocs.length ? blocs : [el("p", { className: "sous", textContent: "Pas disponible en streaming légal en France pour l'instant." })]));
       if (p.lien) ou.append(el("a", { href: p.lien, target: "_blank", rel: "noopener", className: "lien-tmdb", textContent: "Voir tous les liens ›" }));
+      ou.append(lienJustWatch(item.titre));
       ou.append(el("small", { className: "source", textContent: "Source : JustWatch, via TMDB" }));
     }).catch(() => ou.replaceChildren(ou.firstChild, el("p", { className: "sous", textContent: "Impossible de joindre TMDB. Vérifie ta connexion." })));
   }
+  // Film ou série ajouté sans TMDB : au moins une recherche sur JustWatch (services légaux).
+  if (!item.tmdbId && item.serie !== undefined && !item.rawgId) corps.push(el("div", { className: "ou-regarder" }, el("b", { textContent: "Où le regarder" }), lienJustWatch(item.titre)));
   $("#form-grand").replaceChildren(...corps);
-  grand.showModal();
+  if (!grand.open) grand.showModal();
   if (galerie && item.depart) galerie.scrollLeft = item.depart * galerie.clientWidth;
 }
 
@@ -709,8 +807,21 @@ function ouvrirFiche(cle, item) {
     titre.placeholder = pourJeux ? "Tape le nom du jeu, je propose…" : "Tape un titre, je propose…";
     champs.splice(champs.indexOf(titre.parentElement) + 1, 0, liste); // hors du <label>, sinon Safari détourne le toucher
     let minuteur = null, requete = null;
+    let chrono = null;
     const message = (texte, chargement = false) => {
+      clearInterval(chrono);
       liste.replaceChildren(el("p", { className: "sous etat-recherche" + (chargement ? " chargeur" : ""), textContent: texte }));
+      if (chargement) {
+        // Barre qui avance pendant la recherche, pour voir que ça ne mouline pas à l'infini.
+        const debut = Date.now(), barre = el("i"), p = liste.firstChild;
+        liste.append(el("div", { className: "barre-recherche" }, barre));
+        chrono = setInterval(() => {
+          if (!barre.isConnected) return clearInterval(chrono);
+          const s = (Date.now() - debut) / 1000;
+          barre.style.width = Math.min(95, 100 * (1 - Math.exp(-s / 1.5))) + "%";
+          p.textContent = s >= 1 ? `${texte} ${Math.round(s)} s` : texte;
+        }, 100);
+      }
       liste.hidden = false;
     };
     titre.addEventListener("input", () => {
@@ -724,18 +835,21 @@ function ouvrirFiche(cle, item) {
         requete = new AbortController();
         try {
           const resultats = pourJeux ? await rawg.chercher(texte, requete.signal, tmdb.nettoyer) : await tmdb.chercher(texte, requete.signal);
-          if (!resultats.length) return message(`Pas trouvé sur ${source}. Tu peux l'ajouter quand même avec ce titre.`);
-          const infos = (f) => (pourJeux ? [f.annee, f.plateformes.slice(0, 3).join(", ")] : [f.annee, f.genre]).filter(Boolean).join(" · ");
+          if (!resultats.length) return clearInterval(chrono), message(`Pas trouvé sur ${source}. Tu peux l'ajouter quand même avec ce titre.`);
+          clearInterval(chrono);
+          const infos = (f) => (pourJeux ? [f.annee, f.plateformes.slice(0, 3).join(", ")] : [f.annee, f.genre, ...(f.genres || []).slice(0, 2)]).filter(Boolean).join(" · ");
           liste.replaceChildren(...resultats.map((f) => el("button", { type: "button", className: "suggestion" + (pourJeux ? " jeu" : ""), onclick: () => {
             choixTmdb = f;
             titre.value = f.titre;
             if (caseSerie) caseSerie.checked = f.tmdbType === "tv";
-            if (saisies.details && !saisies.details.value.trim()) saisies.details.value = pourJeux ? f.plateformes.join(", ") : infos(f);
+            if (saisies.details && !saisies.details.value.trim()) saisies.details.value = pourJeux ? f.plateformes.join(", ") : [f.annee, f.genre].filter(Boolean).join(" · ");
             // Jeux : on va chercher le lien direct vers la page Steam.
             if (pourJeux && f.surSteam) rawg.lienSteam(f.rawgId).then((u) => { f.steam = u; }).catch(() => {});
             liste.hidden = true;
           } },
-            f.poster ? el("img", { src: f.poster, alt: "", loading: "lazy" }) : el("span", { className: "sans-affiche", textContent: pourJeux ? "🎮" : "🎬" }),
+            // Toucher l'affiche l'agrandit (pour bien choisir le bon), toucher le reste choisit.
+            f.poster ? el("img", { src: f.poster, alt: "Agrandir l'affiche", loading: "lazy", onclick: (e) => { e.stopPropagation(); e.preventDefault(); agrandir(f); } })
+              : el("span", { className: "sans-affiche", textContent: pourJeux ? "🎮" : "🎬" }),
             el("span", {}, el("b", { textContent: f.titre }), el("small", { textContent: infos(f) })))));
           liste.hidden = false;
         } catch (e) {
@@ -743,6 +857,27 @@ function ouvrirFiche(cle, item) {
         }
       }, 350);
     });
+  }
+
+  // Films : ranger dans une saga à la main (ex. Prometheus avec les Alien), ou n'en mettre aucune.
+  let choixSaga = null, blocSaga = null;
+  if (cle === "films") {
+    const sagas = new Map();
+    for (const f of donnees.films || []) if (f.saga?.id != null && !estSerie(f)) sagas.set(String(f.saga.id), f.saga);
+    const liste = [...sagas.entries()].sort((a, b) => nomSaga(a[1].nom).localeCompare(nomSaga(b[1].nom), "fr"));
+    choixSaga = el("select", {},
+      el("option", { value: "", textContent: item?.saga === undefined ? "Automatique (TMDB)" : "— Aucune saga" }),
+      ...liste.map(([id, sg]) => el("option", { value: id, textContent: nomSaga(sg.nom) })),
+      el("option", { value: "+", textContent: "＋ Nouvelle saga…" }));
+    choixSaga.value = item?.saga?.id != null ? String(item.saga.id) : "";
+    const nomNouvelle = el("input", { placeholder: "Nom de la saga", maxLength: 60, hidden: true });
+    choixSaga.onchange = () => { nomNouvelle.hidden = choixSaga.value !== "+"; if (!nomNouvelle.hidden) nomNouvelle.focus(); };
+    choixSaga.lire = () => {
+      if (choixSaga.value === "+") { const n = nomNouvelle.value.trim(); return n ? { id: "perso-" + Date.now().toString(36), nom: n } : undefined; }
+      if (!choixSaga.value) return item?.saga === undefined ? undefined : null;
+      return sagas.get(choixSaga.value);
+    };
+    blocSaga = el("div", { className: "groupe" }, "🎞️ Saga", choixSaga, nomNouvelle);
   }
 
   // Films, séries, jeux : case « Vu » / « Joué ». Avant, les étoiles = mon envie ; après = ma note.
@@ -835,7 +970,8 @@ function ouvrirFiche(cle, item) {
     el("img", { src: item.poster, alt: "" }), el("span", {}, el("b", { textContent: "Voir l'affiche en grand" }),
       el("small", { textContent: item.tmdbId ? "et où le regarder" : item.rawgId ? "et le lien Steam" : "" }))));
   contenu.push(...champs);
-  for (const bloc of [blocSerie, blocIcone, blocJeu, blocTags, blocVu, blocNote]) if (bloc) contenu.push(bloc);
+  if (r.tmdb && item && !item.tmdbId) contenu.push(el("div", { className: "groupe" }, "Où le regarder", lienJustWatch(item.titre)));
+  for (const bloc of [blocSerie, blocIcone, blocJeu, blocTags, blocVu, blocNote, blocSaga]) if (bloc) contenu.push(bloc);
   contenu.push(el("div", { className: "actions" },
     el("button", { type: "button", textContent: "Annuler", onclick: fermerFiche }),
     el("button", { className: "principal", textContent: item ? "Enregistrer" : "Ajouter" })));
@@ -856,15 +992,17 @@ function ouvrirFiche(cle, item) {
         const { rawgId, poster, annee, plateformes, steam } = choixTmdb;
         Object.assign(valeurs, { rawgId, poster, annee, plateformes, steam: steam || "" });
       } else {
-        const { tmdbId, tmdbType, poster, annee } = choixTmdb;
-        Object.assign(valeurs, { tmdbId, tmdbType, poster, annee });
+        const { tmdbId, tmdbType, poster, annee, genres } = choixTmdb;
+        Object.assign(valeurs, { tmdbId, tmdbType, poster, annee, genres });
       }
     }
     const serie = caseSerie ? caseSerie.checked : undefined;
-    if (serie !== undefined && serie !== (cle === "series")) toast(serie ? "Rangée dans Séries 📺" : "Rangé dans Films 🎬");
+    // « Rangée dans Séries » : toucher le message emmène à l'endroit où elle a été rangée.
+    if (serie !== undefined && serie !== (cle === "series")) { const t = valeurs.titre; toast(serie ? "Rangée dans Séries 📺" : "Rangé dans Films 🎬", () => allerA(serie ? "series" : "films", t)); }
+    const sagaChoisie = choixSaga && !serie ? choixSaga.lire() : undefined;
     if (item) {
       // Seuls les champs modifiés sont envoyés, pour ne pas écraser ceux de l'autre.
-      const changes = Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => v !== (item[k] || "")));
+      const changes = Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => (Array.isArray(v) ? JSON.stringify(v) !== JSON.stringify(item[k] || []) : v !== (item[k] || ""))));
       const nouvelleNote = note !== ancienneNote ? note : undefined;
       if (cle === "restos" && JSON.stringify(mesTags) !== JSON.stringify(item.tags || [])) changes.tags = mesTags;
       if (jeu) {
@@ -873,6 +1011,7 @@ function ouvrirFiche(cle, item) {
       }
       if (serie !== undefined && serie !== estSerie(item)) changes.serie = serie;
       if (changes.tmdbId && item.saga !== undefined) { changes.saga = store.effacer(); sagasDemandees.delete(item.id); } // autre film TMDB : on recherchera sa saga
+      if (sagaChoisie !== undefined && JSON.stringify(sagaChoisie) !== JSON.stringify(item.saga ?? null)) changes.saga = sagaChoisie;
       if (r.aVu) {
         if (vu !== estVu(item)) changes.vu = vu;
         if (envie !== ancienneEnvie) changes[`envie.${moi.uid}`] = envie;
@@ -885,6 +1024,7 @@ function ouvrirFiche(cle, item) {
       if (cle === "restos") doc.tags = mesTags;
       if (jeu) { doc.mode = mode; doc.avec = avec; }
       if (serie !== undefined) doc.serie = serie;
+      if (sagaChoisie !== undefined) doc.saga = sagaChoisie;
       if (r.aVu) { doc.vu = vu; doc.envie = envie ? { [moi.uid]: envie } : {}; }
       if (r.coche) doc.fait = false;
       doc.auteur = moi.uid;
