@@ -140,7 +140,8 @@ export function afficher(liste) {
     if (p?.uid === moiUid && !lAutre) ecran.append(el("span", { className: "bandeau", textContent: `${t.emoji} Ton thème pour ${nomAutre} aujourd'hui` }));
     const fait = el("div", { className: "gros-coeur fait" });
     fait.innerHTML = GRAND_COEUR;
-    fait.append(el("span", { textContent: "Dit à " + heure(quand(leMien)) }));
+    // L'heure exacte, à la milliseconde (idée de Chloé).
+    fait.append(el("span", { className: "heure-exacte", textContent: "Dit à\n" + heureFine(quand(leMien)) }));
     ecran.append(fait);
     const carte = el("div", { className: "carte message" }, autre ? c.avatar(autre) : el("span", { textContent: "💌" }));
     if (lAutre) {
@@ -178,10 +179,10 @@ function compteur(moiUid, autre) {
   let phrase = "Personne ne l'a encore dit… à vous de jouer ❤️";
   if (max) phrase = meneurs.length > 1 ? "Égalité parfaite, vous êtes trop mignons 🥹"
     : `${prenom(meneurs[0])} le dit en premier le plus souvent 💁‍♀️ (${max - Math.min(...gens.map(nb))} de plus)`;
-  // Total de tous les « je t'aime » dits, Luka + Chloé ensemble (un par personne et par jour).
-  const ensemble = Object.values(jours).reduce((x, y) => x + y, 0);
+  // Total des « je t'aime » GAGNANTS (dits en premier), Luka + Chloé ensemble : un par jour au plus.
+  const ensemble = Object.values(premiers).reduce((x, y) => x + y, 0);
   return el("div", { className: "carte compteur" },
-    el("div", { className: "total-jetaime" }, el("b", { textContent: ensemble }), el("span", { textContent: `« je t'aime » dits au total, à vous deux ❤️` })),
+    el("div", { className: "total-jetaime" }, el("b", { textContent: ensemble }), el("span", { textContent: `« je t'aime » gagnants au total, à vous deux ❤️` })),
     el("p", { className: "titre-compteur", textContent: "Qui dit « je t'aime » en premier ?" }),
     el("div", { className: "scores" }, ...colonnes),
     el("p", { className: "sous", textContent: phrase }));
