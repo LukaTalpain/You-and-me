@@ -6,7 +6,7 @@ let c = null;            // outils fournis par app.js (el, avatar, ouvrirFeuille
 let personnes = [];
 let idees = [];
 let ouverte = null;      // id de la personne affichée, ou null pour la grille
-let vueAchetes = false;  // false = idées à offrir, true = déjà achetées
+let vue = 0;             // 0 = idées à offrir, 1 = coups de cœur, 2 = déjà achetées
 let tableau = null;      // tableau ouvert (comme Pinterest) dans la personne, ou null = toutes les idées
 let tri = localStorage.getItem("nous2-tri-cadeaux") || "envie";
 let toutVoir = localStorage.getItem("nous2-cadeaux-tout") === "1";   // montrer aussi les idées rangées dans les tableaux
@@ -18,7 +18,8 @@ export const init = (outils) => { c = outils; };
 export const setPersonnes = (l) => { personnes = l; };
 export const setIdees = (l) => { idees = l; };
 export const lesIdees = () => idees;
-export const fermerPersonne = () => { ouverte = null; vueAchetes = false; tableau = null; };
+export const fermerPersonne = () => { ouverte = null; vue = 0; tableau = null; };
+export const dansUnTableau = () => !!tableau && vue !== 1;
 export const personneOuverte = () => personnes.find((p) => p.id === ouverte) || null;
 
 const EMOJIS_PERSONNE = ["🌸", "💖", "🎮", "☕", "🐶", "🐱", "⚽", "🎨", "📚", "🎸", "👶", "👵", "👴", "🌟"];
@@ -96,8 +97,12 @@ export function afficher(liste, animer) {
   if (tableau && !existe(p, tableau)) tableau = null;
   const toutes = ideesDe(p.id);
   const aOffrir = toutes.filter((i) => !i.achete), achetees = toutes.filter((i) => i.achete);
-  const deLaVue = vueAchetes ? achetees : aOffrir;
-  const montrees = trier(toutVoir ? deLaVue : deLaVue.filter((i) => tableauDe(p, i) === tableau));
+  // Coups de cœur : les idées étoilées, où qu'elles soient rangées (elles restent aussi dans leur tableau).
+  const coups = aOffrir.filter((i) => i.coupDeCoeur);
+  const deLaVue = [aOffrir, coups, achetees][vue];
+  const aPlat = toutVoir || vue === 1;
+  if (vue === 1) tableau = null;
+  const montrees = trier(aPlat ? deLaVue : deLaVue.filter((i) => tableauDe(p, i) === tableau));
 
   const hero = el("div", { className: "hero" },
     el("span", { className: "pastille", textContent: p.emoji || "🎁", style: `background:${FONDS[hache(p.nom) % FONDS.length]}` }),
@@ -105,9 +110,9 @@ export function afficher(liste, animer) {
   const et = etiquette(p);
   if (et) hero.append(el("span", { className: "occasion", textContent: et }));
 
-  const seg = el("div", { className: "filtres deux", style: `--pos:${vueAchetes ? 1 : 0}` },
-    ...[["Idées", aOffrir.length, false], ["Achetées", achetees.length, true]].map(([nom, n, v]) =>
-      el("button", { type: "button", className: v === vueAchetes ? "actif" : "", onclick: () => { vueAchetes = v; c.rafraichir(true); } },
+  const seg = el("div", { className: "filtres", style: `--pos:${vue}` },
+    ...[["Idées", aOffrir.length], ["★ Coups de cœur", coups.length], ["Achetées", achetees.length]].map(([nom, n], v) =>
+      el("button", { type: "button", className: v === vue ? "actif" : "", onclick: () => { vue = v; c.rafraichir(true); } },
         nom, el("span", { className: "compte", textContent: n }))));
 
   // Fil d'Ariane quand on est dans un tableau.
@@ -115,8 +120,9 @@ export function afficher(liste, animer) {
   const actuel = tableauxDe(p).find((t) => t.id === tableau);
   if (actuel) {
     const parent = tableauxDe(p).find((t) => t.id === parentDe(p, actuel));
+    // Gros bouton retour vers le tableau d'avant (pas vers la page des cadeaux), tout en haut.
     haut.push(el("div", { className: "fil-tableau" },
-      el("button", { type: "button", className: "retour", textContent: "‹ " + (parent ? parent.nom : "Toutes les idées"),
+      el("button", { type: "button", className: "retour gros-retour", textContent: "‹ " + (parent ? parent.nom : "Toutes les idées de " + p.nom),
         onclick: () => { tableau = parent ? parent.id : null; scrollTo(0, 0); c.rafraichir(true); } }),
       el("h3", { textContent: "📌 " + actuel.nom }),
       el("button", { type: "button", className: "gerer-tableau", ariaLabel: "Renommer ou supprimer le tableau", textContent: "•••", onclick: () => ficheTableau(p, actuel) }),
@@ -134,10 +140,10 @@ export function afficher(liste, animer) {
     return { vide: !dedans.length && !n, carte: el("button", { type: "button", className: "carte tableau", onclick: () => { tableau = t.id; scrollTo(0, 0); c.rafraichir(true); } },
       couv, el("b", { textContent: t.nom }),
       el("span", { className: "sous", textContent: [`${dedans.length} idée${dedans.length > 1 ? "s" : ""}`, n ? `${n} sous-tableau${n > 1 ? "x" : ""}` : ""].filter(Boolean).join(" · ") })) };
-  }).filter((x) => !vueAchetes || !x.vide).map((x) => x.carte);
-  if (!vueAchetes && !tableau) cartesT.push(el("button", { type: "button", className: "carte tableau ajout", onclick: () => ficheTableau(p, null) },
+  }).filter((x) => !(vue === 2) || !x.vide).map((x) => x.carte);
+  if (!(vue === 2) && !tableau) cartesT.push(el("button", { type: "button", className: "carte tableau ajout", onclick: () => ficheTableau(p, null) },
     el("span", { textContent: "＋" }), el("b", { textContent: tableau ? "Sous-tableau" : "Nouveau tableau" }), el("span", { className: "sous", textContent: "bijoux, vêtements…" })));
-  const blocT = cartesT.length && !toutVoir ? [el("div", { className: "grille-tableaux" }, ...cartesT)] : [];
+  const blocT = cartesT.length && !aPlat ? [el("div", { className: "grille-tableaux" }, ...cartesT)] : [];
 
   // Un seul bouton « Filtre » : le tri, et « Tout voir » (même les idées rangées dans les tableaux).
   const resume = [TRIS.find(([k]) => k === tri)?.[1], toutVoir ? "tout voir" : ""].filter(Boolean).join(" · ");
@@ -145,10 +151,11 @@ export function afficher(liste, animer) {
     el("span", { textContent: "⚙︎ Filtre" }), el("small", { textContent: resume })))] : [];
 
   const contenu = montrees.length ? montrees.map((i) => carteIdee(i, p))
-    : actuel ? [el("p", { className: "rien", textContent: vueAchetes ? "Rien d'acheté dans ce tableau." : "Aucune idée dans ce tableau. Ajoutez-en avec le bouton +" })]
+    : actuel ? [el("p", { className: "rien", textContent: (vue === 2) ? "Rien d'acheté dans ce tableau." : "Aucune idée dans ce tableau. Ajoutez-en avec le bouton +" })]
+    : vue === 1 ? [el("p", { className: "rien", textContent: "Pas encore de coup de cœur. Touche l'étoile ☆ d'une idée pour l'ajouter ici." })]
     : deLaVue.length && !toutVoir ? []
-    : [el("p", { className: "rien", textContent: vueAchetes ? "Rien d'acheté pour l'instant." : (toutes.length ? "Tout est acheté, bravo !" : `Aucune idée pour ${p.nom}. Ajoutez-en avec le bouton +`) })];
-  liste.replaceChildren(...(actuel ? [] : [hero]), seg, ...haut, ...blocT, ...barreTri, ...contenu);
+    : [el("p", { className: "rien", textContent: (vue === 2) ? "Rien d'acheté pour l'instant." : (toutes.length ? "Tout est acheté, bravo !" : `Aucune idée pour ${p.nom}. Ajoutez-en avec le bouton +`) })];
+  liste.replaceChildren(...(actuel ? [...haut, seg] : [hero, seg]), ...blocT, ...barreTri, ...contenu);
   if (toutes.some((i) => i.secret && i.auteur === c.moi().uid))
     liste.append(el("p", { className: "astuce-secret", textContent: "🔒 Les idées secrètes ne sont visibles que par toi." }));
 }
@@ -165,7 +172,7 @@ function grille(liste) {
   const tri = [...personnes].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   const cartes = tri.map((p) => {
     const lui = ideesDe(p.id).filter((i) => !i.achete);
-    const b = el("button", { type: "button", className: "carte personne", onclick: () => { ouverte = p.id; vueAchetes = false; scrollTo(0, 0); c.rafraichir(true); } },
+    const b = el("button", { type: "button", className: "carte personne", onclick: () => { ouverte = p.id; vue = 0; scrollTo(0, 0); c.rafraichir(true); } },
       el("span", { className: "pastille", textContent: p.emoji || "🎁", style: `background:${FONDS[hache(p.nom) % FONDS.length]}` }),
       el("b", { textContent: p.nom }),
       el("span", { className: "sous", textContent: lui.length ? `${lui.length} idée${lui.length > 1 ? "s" : ""}` : "aucune idée" }));
@@ -225,7 +232,11 @@ function carteIdee(i, p) {
   const carte = el("div", { className: "carte idee" + (i.achete ? " achetee" : ""), role: "button", tabIndex: 0, onclick: () => ficheIdee(i) },
     el("span", { className: "emoji", textContent: i.emoji || "🎁" }),
     el("b", { textContent: i.titre }),
-    el("span", { className: "prix", textContent: euros(i.prix) || (i.budget ? BUDGETS[i.budget - 1] : "") }));
+    el("span", { className: "coin" }, el("span", { className: "prix", textContent: euros(i.prix) || (i.budget ? BUDGETS[i.budget - 1] : "") }),
+      // Étoile « coup de cœur » à cocher / décocher.
+      el("button", { type: "button", className: "etoile-cdc" + (i.coupDeCoeur ? " on" : ""), ariaLabel: i.coupDeCoeur ? "Retirer des coups de cœur" : "Ajouter aux coups de cœur",
+        ariaPressed: String(!!i.coupDeCoeur), textContent: i.coupDeCoeur ? "★" : "☆",
+        onclick: (e) => { e.stopPropagation(); c.ecrire(store.modifier("idees", i.id, { coupDeCoeur: !i.coupDeCoeur })); if (!i.coupDeCoeur) c.toast("Ajouté aux coups de cœur ★"); } })));
   const meta = el("div", { className: "meta" }, c.avatar(i.auteur));
   if (i.lieu) meta.append(el("span", { textContent: "📍 " + i.lieu }));
   if (i.taille) meta.append(el("span", { textContent: i.taille }));
