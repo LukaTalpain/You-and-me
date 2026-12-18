@@ -44,8 +44,8 @@ const versFiche = (r) => ({
   genres: nomsGenres(r.genre_ids),
 });
 
-async function une(texte, signal) {
-  const { results = [] } = await appel("search/multi", { query: texte, include_adult: "false", page: "1" }, signal);
+async function une(texte, signal, page = "1") {
+  const { results = [] } = await appel("search/multi", { query: texte, include_adult: "false", page }, signal);
   return results.filter((r) => r.media_type === "movie" || r.media_type === "tv");
 }
 
@@ -92,13 +92,23 @@ export async function chercher(texte, signal) {
     const { cast = [], crew = [] } = await appel(`person/${results[0].id}/combined_credits`, {}, signal);
     return [...cast, ...crew].map((r) => r.media_type + r.id);
   })()) : Promise.resolve([]);
-  const [lots, deLui] = await Promise.all([Promise.all(essais.map((e, n) => sauf(une(e, signal)).then((l) => l.map((r) => [r, n])))), auteur]);
+  // Le texte tapé tel quel : aussi la page 2 (titres courts comme « Flow » : beaucoup de résultats).
+  const recherches = [...essais.map((e, n) => sauf(une(e, signal)).then((l) => l.map((r) => [r, n]))),
+    sauf(une(propre, signal, "2")).then((l) => l.map((r) => [r, 0]))];
+  const [lots, deLui] = await Promise.all([Promise.all(recherches), auteur]);
   const siens = new Set(deLui);
   const parId = new Map();
   for (const [r, n] of lots.flat()) {
     const cle = r.media_type + r.id;
     const titres = [r.title, r.name, r.original_title, r.original_name].filter(Boolean);
-    const proche = Math.max(...titres.map((t) => ressemblance(propre, t)));
+    // « Flow, le chat qui n'avait plus peur de l'eau » : le début du titre (avant « , » « : » « - ») compte aussi.
+    // Avant une virgule (titre français à rallonge) : compte autant que le titre complet.
+    // Avant « : » ou « - » (suite de saga) : un peu moins, pour que « Alien » reste devant « Alien : Covenant ».
+    const debuts = titres.flatMap((t) => {
+      const virgule = t.split(/\s*,\s+/)[0], deuxPoints = t.split(/\s*[:–—-]\s+|\s*\(/)[0];
+      return [[virgule, 1], [deuxPoints, 0.9]].filter(([d]) => d && d !== t);
+    });
+    const proche = Math.max(...titres.map((t) => ressemblance(propre, t)), ...debuts.map(([d, poids]) => ressemblance(propre, d) * poids));
     const score = proche * 3 + (n === 0 ? 0.6 : 0) + (siens.has(cle) ? 2 : 0) + Math.min(1, Math.log10(1 + (r.popularity || 0)) / 3) * 0.6;
     if (!parId.has(cle) || parId.get(cle).score < score) parId.set(cle, { r, score });
   }

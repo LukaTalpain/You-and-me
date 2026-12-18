@@ -984,15 +984,16 @@ function ouvrirFiche(cle, item) {
     const nouveau = el("input", { placeholder: "Nouveau tag (ex. 🍣 japonais)", maxLength: 24, enterKeyHint: "done" });
     const ajouterTag = () => {
       const t = nouveau.value.trim().toLowerCase();
-      if (t && !mesTags.includes(t)) mesTags.push(t);
+      if (t && !mesTags.includes(t)) mesTags.unshift(t);
       nouveau.value = "";
       dessinerTags();
     };
     nouveau.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ajouterTag(); } });
     const dessinerTags = () => {
-      const proposes = [...new Set([...tousLesTags(), ...mesTags, ...categories()])];   // + les catégories (Uber Eats au départ)
+      // Les tags choisis tout en haut (le dernier choisi en premier), puis les autres.
+      const proposes = [...new Set([...mesTags, ...tousLesTags(), ...categories()])];   // + les catégories (Uber Eats au départ)
       puces.replaceChildren(...proposes.map((t) => el("button", { type: "button", textContent: t, className: mesTags.includes(t) ? "on" : "",
-        onclick: () => { mesTags = mesTags.includes(t) ? mesTags.filter((x) => x !== t) : [...mesTags, t]; dessinerTags(); } })));
+        onclick: () => { mesTags = mesTags.includes(t) ? mesTags.filter((x) => x !== t) : [t, ...mesTags]; dessinerTags(); } })));
     };
     dessinerTags();
     blocTags = el("div", { className: "bloc-tags" }, el("span", { className: "libelle", textContent: "Tags" }), puces,
