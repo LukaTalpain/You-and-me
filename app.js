@@ -4,6 +4,7 @@ import * as tmdb from "./tmdb.js";
 import * as rawg from "./rawg.js";
 import * as coeur from "./coeur.js";
 import * as repas from "./repas.js";
+import * as position from "./position.js";
 
 // Petits dessins (icônes des onglets et des rubriques vides). Ce sont des textes fixes, écrits ici.
 const ICONES = {
@@ -54,6 +55,8 @@ const RUBRIQUES = {
   // lisible par Claude sans compte (voir firestore.rules) : Luka lui demande « quoi de neuf dans les idées ».
   appli:  { nom: "💡 Idées", titre: "Idées pour l'app", col: "suggestions", champs: [["titre", "Titre"], ["texte", "Explique ton idée", "textarea"]],
             nouveau: "Nouvelle idée pour l'app", vide: ["Aucune idée pour l'app", "Notez ici ce que vous voulez changer ou ajouter dans l'app. Claude les lit directement.", "Écrire une idée"] },
+  // Où on est : carte avec nos deux positions. Tout son code est dans position.js.
+  position: { nom: "📍 Position", titre: "Où on est", special: true },
   envies: { nom: "À faire", titre: "À faire", coche: true, champs: [["titre", "On veut…"]],
             nouveau: "Nouvelle envie", vide: ["La liste est vide", "Patinoire, week-end, recette à tester… notez tout ce que vous voulez faire ensemble.", "Ajouter une envie"] },
 };
@@ -67,7 +70,7 @@ let themes = {};          // { uid: thème choisi }
 const monTheme = () => themes[moi?.uid] || localStorage.getItem("nous2-mon-theme") || "rose";        // { uid: prénom }
 let ecoutes = [];        // fonctions de désabonnement
 // Onglets qui regroupent plusieurs rubriques (interrupteur en haut).
-const GROUPES = { notes: { nom: "Carnet", titre: "Notre carnet", rubs: ["notes", "appli", "envies"] },
+const GROUPES = { notes: { nom: "Carnet", titre: "Notre carnet", rubs: ["notes", "appli", "envies", "position"] },
                   films: { nom: "Écrans", rubs: ["films", "anim", "series", "jeux"] } };
 const groupeDe = (cle) => Object.keys(GROUPES).find((g) => GROUPES[g].rubs.includes(cle)) || null;
 let dernier = { notes: "notes", films: "films" };   // dernière rubrique ouverte dans chaque groupe
@@ -398,7 +401,7 @@ function afficher(animer = false) {
   if (coeur.pointCoeur()) bCoeur.append(el("i", { className: "point" }));
   boutons.splice(2, 0, bCoeur);
   $("#onglets").replaceChildren(...boutons);
-  $("#ajouter").hidden = onglet === "coeur";
+  $("#ajouter").hidden = onglet === "coeur" || onglet === "position";
   const outils = $("#outils");
   if (onglet === "coeur") {
     for (const id of ["#carnet", "#progression", "#filtres", "#tags", "#btn-modifier", "#outils"]) $(id).hidden = true;
@@ -419,12 +422,18 @@ function afficher(animer = false) {
       const nb = itemsDe(cle).filter((i) => !i.fait).length;
       const b = el("button", { type: "button", className: cle === onglet ? "actif" : "",
         onclick: () => { if (cle !== onglet) { marquerVu(onglet); onglet = cle; afficher(true); } } },
-        RUBRIQUES[cle].nom, el("span", { className: "compte", textContent: nb }));
+        RUBRIQUES[cle].nom, RUBRIQUES[cle].special ? null : el("span", { className: "compte", textContent: nb }));
       if (cle !== onglet && itemsDe(cle).some((i) => estNouveau(cle, i))) b.append(el("i", { className: "point" }));
       return b;
     }));
   }
   $("#tags").hidden = true;
+  if (onglet === "position") {
+    for (const id of ["#progression", "#filtres", "#btn-modifier", "#outils"]) $(id).hidden = true;
+    $("#btn-profil").hidden = false;
+    $("#liste").classList.toggle("anim", animer);
+    return position.afficher($("#liste"));
+  }
   if (r.special) {
     const p = cadeaux.personneOuverte();
     $("#titre").replaceChildren(p
@@ -1125,7 +1134,7 @@ function montrer(id) {
 function demarrer(utilisateur) {
   ecoutes.forEach((stop) => stop());
   ecoutes = []; donnees = {}; membres = {}; themes = {}; recherche = {}; sagasOuvertes = new Set();
-  coeur.arreter(); repas.arreter(); onglet = "coeur";
+  coeur.arreter(); repas.arreter(); position.arreter(); onglet = "coeur";
   cadeaux.setPersonnes([]); cadeaux.setIdees([]); cadeaux.fermerPersonne();
   moi = utilisateur;
   fiche.close();
@@ -1157,6 +1166,8 @@ function demarrer(utilisateur) {
   }, erreur));
   coeur.suivreJour();
   repas.suivre();
+  position.suivre();
+  position.auDemarrage();
   ecoutes.push(store.ecouterDoc("reglages", "categories", (d) => { listeCategories = Array.isArray(d.liste) ? d.liste : null; afficher(); redessinerCategories?.(); }, () => {}));
   chargerVisites();
   montrer("app");
@@ -1207,7 +1218,14 @@ for (const ev of ["visibilitychange", "pageshow", "focus"]) addEventListener(ev,
   if (document.hidden) return;
   if (coeur.jourParis() !== jourVu) { jourVu = coeur.jourParis(); nouveauJour(); }
   else if (moi) repas.suivre();
+  if (moi) position.auDemarrage();
   reveilMinuit();
+});
+
+position.init({ el, avatar, prenom, initiale, couleur, toast, ecrire, demander, ouvrirFeuille, fermerFiche,
+  moi: () => moi,
+  autreUid: () => Object.keys(membres).find((u) => u !== moi.uid) || null,
+  rafraichir: () => { if (moi && onglet === "position") afficher(); },
 });
 
 cadeaux.init({

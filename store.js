@@ -60,3 +60,6 @@ export const ecouterDoc = (col, id, cb, erreur) =>
 export const majChampJour = (col, id, uid, champs) =>
   F.setDoc(F.doc(db, col, id), { [uid]: champs === null ? F.deleteField() : champs }, { merge: true });
 export const ecrireDoc = (col, id, data) => F.setDoc(F.doc(db, col, id), data);
+// Modifie seulement les champs donnés d'un document (position…). heureServeur() = l'heure de Firebase.
+export const majDoc = (col, id, champs) => F.setDoc(F.doc(db, col, id), champs, { merge: true });
+export const heureServeur = () => F.serverTimestamp();
