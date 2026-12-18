@@ -63,6 +63,25 @@ service cloud.firestore {
     }
     // Réglages partagés (liste des catégories des restos…).
     match /reglages/{id} { allow read, write: if membre(); }
+    // Position : un document par personne, son ID est une longue clé secrète (48 caractères).
+    // LECTURE réservée à nous deux. Chacun ne crée / modifie / efface que SON document depuis l'app.
+    // Sans compte (Raccourcis, MacroDroid) : il faut connaître la clé, et on ne peut changer
+    // QUE lat, lng, source et l'heure (= heure du serveur), jamais la personne, et pas en pause.
+    match /positions/{cle} {
+      function champsOk(d) {
+        return d.keys().hasOnly(['uid', 'lat', 'lng', 'quand', 'source', 'pause'])
+          && d.lat is string && d.lat.size() <= 24 && d.lng is string && d.lng.size() <= 24
+          && d.source in ['app', 'auto'] && d.pause is bool && d.quand is timestamp;
+      }
+      allow read: if membre();
+      allow create: if membre() && cle.size() >= 32 && request.resource.data.uid == request.auth.uid
+        && champsOk(request.resource.data) && request.resource.data.quand == request.time;
+      allow update: if champsOk(request.resource.data) && (
+        (membre() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid)
+        || (resource.data.pause == false && request.resource.data.quand == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lat', 'lng', 'source', 'quand'])));
+      allow delete: if membre() && resource.data.uid == request.auth.uid;
+    }
     // Boîte à idées pour améliorer l'app. Lecture publique (choix de Luka) pour que Claude puisse
     // les lire sans compte. SEULEMENT cette collection : tout le reste demande d'être connecté.
     // Suppression publique aussi (choix de Luka) : Claude retire les idées une fois faites.

@@ -529,3 +529,18 @@ dialog.grand[open] > div { animation: zoom .3s cubic-bezier(.2, .9, .3, 1.2); }
 
 /* Cœur : heure exacte au toucher */
 .heure-exacte { white-space: pre-line; text-align: center; font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+
+/* Position : carte des deux, une ligne par personne, réglages de l'envoi automatique. */
+.carte-position { height: 52vh; min-height: 260px; border-radius: 22px; overflow: hidden; box-shadow: var(--ombre); background: var(--bord); z-index: 0; }
+.carte-position .leaflet-control-attribution { font-size: 9px; }
+.epingle { width: 36px; height: 36px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--c); border: 3px solid #fff; box-shadow: 0 4px 10px #0004; display: grid; place-items: center; }
+.epingle b { transform: rotate(45deg); color: #fff; font: 700 15px ui-rounded, system-ui, sans-serif; }
+.ligne-position { display: flex; align-items: center; gap: 12px; color: var(--texte); }
+.ligne-position:disabled { opacity: 1; }
+.ligne-position > span { flex: 1; display: grid; }
+.ligne-position small { color: var(--doux); font-size: 13px; }
+.lien-plans { font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; padding: 6px 10px; border-radius: 99px; background: var(--haut); }
+.actions-position { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.bouton-auto { display: grid; gap: 2px; color: var(--texte); }
+.bouton-auto small { color: var(--doux); font-size: 13px; }
+.texte-copie { font: 12px/1.35 ui-monospace, monospace; word-break: break-all; }
