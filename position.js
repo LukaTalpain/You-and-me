@@ -77,7 +77,7 @@ export async function auDemarrage() {
   } catch { /* navigateur sans permissions.query : on attend l'ouverture de la rubrique */ }
 }
 
-// ——— Carte (Leaflet + fond de carte CARTO, chargés seulement quand on ouvre la rubrique) ———
+// ——— Carte (Leaflet + fond de carte OpenStreetMap, chargés seulement quand on ouvre la rubrique) ———
 let chargement = null;
 function chargerLeaflet() {
   if (window.L) return Promise.resolve();
@@ -93,9 +93,10 @@ function creerCarte() {
   zoneCarte = c.el("div", { className: "carte-position" });
   chargerLeaflet().then(() => {
     carte = L.map(zoneCarte, { zoomControl: false, attributionControl: true }).setView([46.6, 2.4], 5);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      maxZoom: 19, subdomains: "abcd",
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
+    // Fond de carte OpenStreetMap : gratuit, sans clé API (CARTO demandait une clé, remarque de Luka).
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(carte);
     dessinerMarqueurs();
   }).catch(() => zoneCarte.replaceChildren(c.el("p", { className: "rien", textContent: "Carte indisponible (pas de réseau ?)." })));
