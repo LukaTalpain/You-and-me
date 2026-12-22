@@ -615,7 +615,13 @@ store.surConnexion((u) => {
   $("#toast").hidden = true;
   attendre("Chargement…");
   let recu = "", premier = true;
-  const refus = (e) => attendre(e.code === "permission-denied" ? "Ce compte n'a pas encore accès à l'app (règles Firebase à publier)." : "Impossible de charger l'app : " + (e.code || e.message));
+  // Accès refusé : on montre quel compte est connecté (son code sert à compléter firestore.rules), et on peut en changer.
+  const refus = (e) => {
+    const refuse = e.code === "permission-denied";
+    attendre(refuse ? "Ce compte n'a pas accès à l'app." : "Impossible de charger l'app : " + (e.code || e.message));
+    $("#attente").append(el("div", { className: "refus" }, refuse && el("p", { textContent: `Connecté avec ${u.email}` }), refuse && el("p", { className: "code", textContent: u.uid }),
+      bouton("Réessayer", () => location.reload(), "principal"), bouton("Changer de compte", () => store.deconnecter())));
+  };
   arrets.push(
     store.ecouterReglages(u.uid, (d, cache) => {
       if (!d && cache) { if (premier) attendre("Pas de réseau. Reconnecte-toi à Internet pour la première ouverture."); return; }
