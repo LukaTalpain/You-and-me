@@ -25,3 +25,10 @@ Dans l'app, touche « 👤 Moi » en haut pour mettre ton prénom.
 - Hors ligne, les modifications partent au retour du réseau.
 - Si vous modifiez le même texte en même temps, le dernier enregistrement gagne.
 - Nouvelle rubrique : une ligne dans `RUBRIQUES` (`app.js`) et un bloc dans `firestore.rules`.
+
+## App de Lucie (dossier `lucie/`)
+
+- Une deuxième app, à l'adresse `…/You-and-me/lucie/installer.html`. Même projet Firebase, données séparées (`lucie/{uid}`), règles dans le même `firestore.rules`.
+- Elle réutilise `firebase-config.js` et `installer.js` de la racine : si l'un change, augmenter aussi la version du cache dans `lucie/sw.js`.
+- Ses demandes sont dans la collection `lucie_demandes` (lecture et suppression publiques). Une fois faite : une ligne dans `lucie/nouveautes.js`, puis on supprime la demande.
+- Pour revoir l'ouverture du cadeau : ajouter `?cadeau` à l'adresse de l'app.

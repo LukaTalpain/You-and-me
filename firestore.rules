@@ -90,5 +90,24 @@ service cloud.firestore {
       allow read, delete: if true;
       allow create, update: if membre();
     }
+    // ---------- App de Lucie (dossier lucie/) ----------
+    // Chacun n'a accès qu'à SON espace : Lucie ne voit rien de Nous Deux, et nous ne voyons rien de ses données.
+    // Le compte de Luka est autorisé pour essayer l'app, dans un espace à lui.
+    // Ce bloc couvre toutes les rubriques, présentes et futures : pas besoin d'y retoucher.
+    function appLucie() {
+      return request.auth != null && request.auth.uid in ['eBzlUBcJNAQjl6TBJenHg7AmCdm1', 'iUb4Da88rAO9znUjqi3dO685ccA3'];
+    }
+    match /lucie/{uid}/{tout=**} {
+      allow read, write: if appLucie() && request.auth.uid == uid;
+    }
+    // Ses demandes : même fonctionnement que "suggestions" (lecture et suppression publiques, pour Claude).
+    match /lucie_demandes/{id} {
+      allow read, delete: if true;
+      allow create, update: if appLucie()
+        && request.resource.data.keys().hasOnly(['titre', 'texte', 'cree', 'photos', 'rubrique'])
+        && request.resource.data.titre is string && request.resource.data.titre.size() <= 200
+        && request.resource.data.texte is string && request.resource.data.texte.size() <= 5000
+        && request.resource.data.get('photos', []) is list && request.resource.data.get('photos', []).size() <= 3;
+    }
   }
 }
