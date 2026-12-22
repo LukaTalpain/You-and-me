@@ -1,6 +1,6 @@
 // Recherche de boîtes Lego avec Rebrickable (gratuit, noms en anglais). Même principe que rawg.js dans Nous Deux.
 // Colle la clé entre les guillemets (rebrickable.com > compte > Settings > API). Elle ne sert qu'à lire le catalogue.
-export const REBRICKABLE_CLE = "A_REMPLACER";
+export const REBRICKABLE_CLE = "2b84bf8140f88827b59dbdcb1881fbf6";
 export const actif = REBRICKABLE_CLE !== "A_REMPLACER";
 
 async function appel(chemin, params = {}, signal) {
@@ -13,7 +13,7 @@ async function appel(chemin, params = {}, signal) {
 }
 const boite = (s) => ({ num: s.set_num, titre: s.name, annee: s.year, pieces: s.num_parts, image: s.set_img_url || "", theme: s.theme_id });
 
-// Au plus 12 boîtes. Un numéro (« 42141 ») va droit à la boîte.
+// Au plus 20 boîtes, les plus récentes en premier. Un numéro (« 42141 ») va droit à la boîte.
 export async function chercher(texte, signal) {
   const t = texte.trim();
   if (/^\d{3,7}(-\d+)?$/.test(t)) {
@@ -21,7 +21,7 @@ export async function chercher(texte, signal) {
     if (s) return [boite(s)];
   }
   // min_parts : écarte les porte-clés, livres et autres objets sans briques.
-  const r = await appel("sets/", { search: t, page_size: "12", min_parts: "5" }, signal);
+  const r = await appel("sets/", { search: t, page_size: "20", min_parts: "5", ordering: "-year" }, signal);
   return (r?.results || []).map(boite);
 }
 export const theme = async (id) => (await appel(`themes/${id}/`))?.name || "";
