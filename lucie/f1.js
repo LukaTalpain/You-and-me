@@ -1,0 +1,28 @@
+// Calendrier officiel F1 2027 (formula1.com, vérifié le 22/12/2026). Heures de départ en UTC : le téléphone affiche l'heure locale.
+// Pour une nouvelle saison : ajouter les courses avec des id "2028-1", "2028-2"…
+export const COURSES = [
+  { id: "2027-1", nom: "Bahreïn", circuit: "Sakhir", drapeau: "🇧🇭", depart: "2027-03-14T15:00Z", sprint: true },
+  { id: "2027-2", nom: "Arabie saoudite", circuit: "Djeddah", drapeau: "🇸🇦", depart: "2027-03-21T18:00Z" },
+  { id: "2027-3", nom: "Australie", circuit: "Melbourne", drapeau: "🇦🇺", depart: "2027-04-04T05:00Z", sprint: true },
+  { id: "2027-4", nom: "Japon", circuit: "Suzuka", drapeau: "🇯🇵", depart: "2027-04-11T06:00Z", sprint: true },
+  { id: "2027-5", nom: "Chine", circuit: "Shanghai", drapeau: "🇨🇳", depart: "2027-04-18T07:00Z" },
+  { id: "2027-6", nom: "Miami", circuit: "Miami", drapeau: "🇺🇸", depart: "2027-05-02T20:00Z" },
+  { id: "2027-7", nom: "Canada", circuit: "Montréal", drapeau: "🇨🇦", depart: "2027-05-23T19:00Z", sprint: true },
+  { id: "2027-8", nom: "Monaco", circuit: "Monte-Carlo", drapeau: "🇲🇨", depart: "2027-06-06T13:00Z", sprint: true },
+  { id: "2027-9", nom: "Portugal", circuit: "Portimão", drapeau: "🇵🇹", depart: "2027-06-20T14:00Z" },
+  { id: "2027-10", nom: "Grande-Bretagne", circuit: "Silverstone", drapeau: "🇬🇧", depart: "2027-07-04T14:00Z", sprint: true },
+  { id: "2027-11", nom: "Autriche", circuit: "Spielberg", drapeau: "🇦🇹", depart: "2027-07-11T13:00Z" },
+  { id: "2027-12", nom: "Belgique", circuit: "Spa-Francorchamps", drapeau: "🇧🇪", depart: "2027-07-25T13:00Z" },
+  { id: "2027-13", nom: "Hongrie", circuit: "Hungaroring", drapeau: "🇭🇺", depart: "2027-08-01T13:00Z" },
+  { id: "2027-14", nom: "Italie", circuit: "Monza", drapeau: "🇮🇹", depart: "2027-09-05T13:00Z", sprint: true },
+  { id: "2027-15", nom: "Espagne", circuit: "Madrid", drapeau: "🇪🇸", depart: "2027-09-12T13:00Z" },
+  { id: "2027-16", nom: "Azerbaïdjan", circuit: "Bakou", drapeau: "🇦🇿", depart: "2027-09-26T11:00Z" },
+  { id: "2027-17", nom: "Turquie", circuit: "Istanbul", drapeau: "🇹🇷", depart: "2027-10-03T12:00Z" },
+  { id: "2027-18", nom: "Singapour", circuit: "Marina Bay", drapeau: "🇸🇬", depart: "2027-10-10T12:00Z" },
+  { id: "2027-19", nom: "États-Unis", circuit: "Austin", drapeau: "🇺🇸", depart: "2027-10-24T20:00Z" },
+  { id: "2027-20", nom: "Mexique", circuit: "Mexico", drapeau: "🇲🇽", depart: "2027-10-31T20:00Z" },
+  { id: "2027-21", nom: "São Paulo", circuit: "Interlagos", drapeau: "🇧🇷", depart: "2027-11-07T17:00Z", sprint: true },
+  { id: "2027-22", nom: "Las Vegas", circuit: "Las Vegas", drapeau: "🇺🇸", depart: "2027-11-21T04:00Z" },
+  { id: "2027-23", nom: "Qatar", circuit: "Lusail", drapeau: "🇶🇦", depart: "2027-12-05T16:00Z", sprint: true },
+  { id: "2027-24", nom: "Abou Dabi", circuit: "Yas Marina", drapeau: "🇦🇪", depart: "2027-12-12T13:00Z", sprint: true },
+];

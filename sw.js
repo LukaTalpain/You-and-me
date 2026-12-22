@@ -1,5 +1,5 @@
 // Garde l'app disponible hors ligne. Réseau d'abord, pour recevoir les mises à jour.
-const CACHE = "nous2-v34";
+const CACHE = "nous2-v35";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.0";
 const FICHIERS = ["./", "index.html", "style.css", "app.js", "cadeaux.js", "tmdb.js", "rawg.js", "coeur.js", "repas.js", "position.js", "store.js", "firebase-config.js",
   "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
@@ -10,10 +10,10 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
 });
 
-// Supprime les anciennes versions du cache, puis prend la main sur les pages ouvertes.
+// Supprime les anciennes versions du cache de CETTE app (jamais celui de lucie/, même adresse), puis prend la main sur les pages ouvertes.
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys()
-    .then((cles) => Promise.all(cles.filter((c) => c !== CACHE).map((c) => caches.delete(c))))
+    .then((cles) => Promise.all(cles.filter((c) => c.startsWith("nous2-") && c !== CACHE).map((c) => caches.delete(c))))
     .then(() => self.clients.claim()),
 ));
 

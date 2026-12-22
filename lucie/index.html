@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#00803c">
+  <meta name="robots" content="noindex">
+  <title>Lucie</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Lucie">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <p id="attente">Chargement…</p>
+
+  <form id="connexion" hidden>
+    <img src="icon-192.png" alt="">
+    <h1>Coucou !</h1>
+    <p>Connecte-toi avec l'email et le mot de passe qu'on t'a donnés.</p>
+    <label>Email <input name="email" type="email" autocomplete="username" required></label>
+    <label>Mot de passe <input name="mdp" type="password" autocomplete="current-password" required></label>
+    <button class="principal">Se connecter</button>
+    <button type="button" id="oublie" class="discret">Mot de passe oublié</button>
+    <a class="discret" href="installer.html">Installer l'app sur ton téléphone</a>
+  </form>
+
+  <div id="app" hidden>
+    <header id="haut"></header>
+    <main id="page"></main>
+    <button id="plus" type="button" aria-label="Ajouter" hidden>+</button>
+    <nav id="barre"></nav>
+  </div>
+
+  <div id="cadeau" hidden></div>
+  <dialog id="fiche"><form method="dialog"></form></dialog>
+  <dialog id="toile">
+    <canvas></canvas>
+    <div class="outils-dessin"><div class="crayons"></div><div class="reglages-dessin"></div></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
