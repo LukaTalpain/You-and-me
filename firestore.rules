@@ -95,7 +95,7 @@ service cloud.firestore {
     // Le compte de Luka est autorisé pour essayer l'app, dans un espace à lui.
     // Ce bloc couvre toutes les rubriques, présentes et futures : pas besoin d'y retoucher.
     function appLucie() {
-      return request.auth != null && request.auth.uid in ['UID_LUCIE', 'iUb4Da88rAO9znUjqi3dO685ccA3'];
+      return request.auth != null && request.auth.uid in ['eBzlUBcJNAQjl6TBJenHg7AmCdm1', 'iUb4Da88rAO9znUjqi3dO685ccA3'];
     }
     match /lucie/{uid}/{tout=**} {
       allow read, write: if appLucie() && request.auth.uid == uid;
