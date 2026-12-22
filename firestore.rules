@@ -104,9 +104,10 @@ service cloud.firestore {
     match /lucie_demandes/{id} {
       allow read, delete: if true;
       allow create, update: if appLucie()
-        && request.resource.data.keys().hasOnly(['titre', 'texte', 'cree'])
+        && request.resource.data.keys().hasOnly(['titre', 'texte', 'cree', 'photos', 'rubrique'])
         && request.resource.data.titre is string && request.resource.data.titre.size() <= 200
-        && request.resource.data.texte is string && request.resource.data.texte.size() <= 5000;
+        && request.resource.data.texte is string && request.resource.data.texte.size() <= 5000
+        && request.resource.data.get('photos', []) is list && request.resource.data.get('photos', []).size() <= 3;
     }
   }
 }

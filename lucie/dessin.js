@@ -86,21 +86,22 @@ export function ouvrir(quand) {
 }
 
 // Une image et sa miniature, en JPEG. Un document Firestore ne dépasse pas 1 Mo.
-function reduire(source) {
-  const jpeg = (cote, max) => {
-    for (let q = .85; ; q -= .1, cote *= .85) {
-      const k = Math.min(1, cote / Math.max(source.width, source.height));
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(source.width * k)); c.height = Math.max(1, Math.round(source.height * k));
-      const x = c.getContext("2d");
-      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(source, 0, 0, c.width, c.height);
-      const s = c.toDataURL("image/jpeg", q);
-      if (s.length <= max || q < .4) return s;
-    }
-  };
-  return { image: jpeg(1500, 700000), mini: jpeg(420, 40000) };
+function jpeg(source, cote, max) {
+  for (let q = .85; ; q = Math.max(.45, q - .1), cote *= .85) {
+    const k = Math.min(1, cote / Math.max(source.width, source.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(source.width * k)); c.height = Math.max(1, Math.round(source.height * k));
+    const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(source, 0, 0, c.width, c.height);
+    const s = c.toDataURL("image/jpeg", q);
+    if (s.length <= max || cote < 200) return s;
+  }
 }
-export async function depuisPhoto(fichier) {
+const reduire = (source) => ({ image: jpeg(source, 1500, 700000), mini: jpeg(source, 420, 40000) });
+async function ouvrirPhoto(fichier, faire) {
   const image = await createImageBitmap(fichier, { imageOrientation: "from-image" });
-  try { return reduire(image); } finally { image.close(); }
+  try { return faire(image); } finally { image.close(); }
 }
+export const depuisPhoto = (fichier) => ouvrirPhoto(fichier, reduire);
+// Pour les demandes : trois photos doivent tenir dans une seule fiche Firestore.
+export const photoReduite = (fichier) => ouvrirPhoto(fichier, (i) => jpeg(i, 1200, 300000));

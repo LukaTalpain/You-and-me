@@ -1,7 +1,8 @@
 import * as store from "./store.js";
-import { NOUVEAUTES } from "./nouveautes.js";
+import { NOUVEAUTES, CONSTRUITES } from "./nouveautes.js";
 import { COURSES } from "./f1.js";
 import * as dessin from "./dessin.js";
+import * as lego from "./lego.js";
 
 // Mot affiché une fois le cadeau ouvert.
 const MOT = { titre: "Joyeux Noël Lucie !", texte: "Cette app est à toi. Tu choisis ses couleurs, ses rubriques, et si tu veux autre chose, tu le demandes et ça arrive.", signe: "Luka" };
@@ -12,6 +13,8 @@ const TYPES = {
   liste: { nom: "Liste à cocher", aide: "Des choses à faire, à acheter, à emporter", titre: "À faire", vide: "Ajoute une première chose, tu la cocheras une fois faite." },
   avis: { nom: "Avis avec étoiles", aide: "Films, livres, restos, avec ta note sur 5", titre: "Nom", vide: "Ajoute ce que tu as aimé, détesté, ou ce que tu veux essayer." },
   collection: { nom: "Collection", aide: "Chaque chose avance d'étape en étape, comme les Lego", titre: "Nom", vide: "Ajoute ce que tu as déjà et ce qui te fait envie." },
+  // Une collection reliée au catalogue Lego (rub.source = "lego").
+  lego: { nom: "Lego", aide: "Cherche une boîte : photo, pièces, figurines et manuel", base: "collection", source: "lego", etats: "J'en rêve, À monter, Monté" },
   dessins: { nom: "Dessins et photos", aide: "Dessine dans l'app ou ajoute une photo", titre: "Titre", vide: "Dessine directement ici, ou prends en photo un dessin fait sur papier." },
   f1: { nom: "Formule 1", aide: "Le calendrier 2027, avec ta note pour chaque course", titre: "", vide: "" },
   dates: { nom: "Dates", aide: "Anniversaires, vacances, avec les jours restants", titre: "Quoi ?", vide: "Ajoute une date et l'app compte les jours." },
@@ -19,7 +22,7 @@ const TYPES = {
 const DEPART = {
   nom: "Lucie", phrase: "", couleur: "#00803c", mode: "auto", police: "ronde",
   rubriques: [
-    { id: "lego", nom: "Lego", emoji: "🧱", type: "collection", etats: ["J'en rêve", "À monter", "Monté"] },
+    { id: "lego", nom: "Lego", emoji: "🧱", type: "collection", source: "lego", etats: ["J'en rêve", "À monter", "Monté"] },
     { id: "f1", nom: "Formule 1", emoji: "🏎️", type: "f1" },
     { id: "dessins", nom: "Dessins", emoji: "🎨", type: "dessins" },
     { id: "notes", nom: "Notes", emoji: "📝", type: "notes" },
@@ -181,6 +184,51 @@ function ficheDessin(item) {
   ], () => { ecrire(store.modifier(moi.uid, item.id, { titre: titre.value.trim() })); });
 }
 
+// ---------- Lego ----------
+const vignette = (src, repli) => (src ? el("img", { src, alt: "", loading: "lazy" }) : el("span", { className: "sans-image", textContent: repli }));
+const detailBoite = (b) => [b.num.replace(/-1$/, ""), b.annee, b.pieces && `${b.pieces} pièces`].filter(Boolean).join(", ");
+// Cherche dans le catalogue pendant qu'on tape le nom ou le numéro.
+function chercheurLego(titre, liste, choisir) {
+  if (!lego.actif) return;
+  let minuteur, requete;
+  const dire = (textContent) => liste.replaceChildren(el("p", { className: "sous", role: "status", textContent }));
+  titre.addEventListener("input", () => {
+    clearTimeout(minuteur); requete?.abort();
+    const texte = titre.value.trim();
+    if (texte.length < 3) return liste.replaceChildren();
+    dire("Je cherche…");
+    minuteur = setTimeout(async () => {
+      requete = new AbortController();
+      try {
+        const l = await lego.chercher(texte, requete.signal);
+        if (!l.length) return dire("Pas trouvé. Essaie en anglais ou avec le numéro, ou garde ce nom.");
+        liste.replaceChildren(...l.map((b) => {
+          const c = bouton("", () => { titre.value = b.titre; liste.replaceChildren(); choisir(b); }, "trouvee");
+          c.append(vignette(b.image, "🧱"), el("span", {}, el("b", { textContent: b.titre }), el("small", { textContent: detailBoite(b) })));
+          return c;
+        }));
+      } catch (e) { if (e.name !== "AbortError") dire(navigator.onLine ? "Le catalogue ne répond pas. Réessaie dans un instant." : "Pas de réseau : je ne peux pas chercher."); }
+    }, 600);
+  });
+}
+// Photo, manuel, figurines et autres modèles d'une boîte.
+function infosLego(boite, b) {
+  const figs = el("div", { className: "groupe" }), modeles = el("div", { className: "groupe" });
+  const rangee = (l) => el("div", { className: "rangee-images" }, l);
+  const voir = bouton("Autres modèles avec ces pièces", async () => {
+    voir.disabled = true;
+    try {
+      const l = await lego.autresModeles(b.num);
+      modeles.replaceChildren(l.length ? "Inventés par des fans, sur Rebrickable" : "Aucun autre modèle connu pour cette boîte.", rangee(l.map((m) => el("a", { href: m.lien, target: "_blank", rel: "noopener" }, vignette(m.image, "🧱"), el("small", { textContent: m.nom })))));
+    } catch { voir.disabled = false; toast("Le catalogue ne répond pas."); }
+  });
+  boite.replaceChildren(
+    ...(b.image ? [el("img", { className: "grande-boite", src: b.image, alt: "" })] : []),
+    el("p", { className: "sous", textContent: `Boîte ${detailBoite(b)}` }),
+    el("a", { className: "bouton", href: lego.lienManuel(b.num), target: "_blank", rel: "noopener", textContent: "Ouvrir le manuel de montage" }), figs, ...(lego.actif ? [voir] : []), modeles);
+  if (lego.actif) lego.figurines(b.num).then((l) => { if (l.length) figs.replaceChildren("Figurines", rangee(l.map((f) => el("span", {}, vignette(f.image, "🙂"), el("small", { textContent: (f.nombre > 1 ? f.nombre + " × " : "") + f.nom }))))); }).catch(() => {});
+}
+
 function ficheElement(rub, item) {
   const t = rub.type;
   if (t === "dessins") return item ? ficheDessin(item) : ficheAjoutDessin(rub);
@@ -189,11 +237,19 @@ function ficheElement(rub, item) {
   const [lDate, date] = champ("Date", { type: "date", value: item?.date || "", required: t === "dates" });
   const annuel = el("input", { type: "checkbox", checked: item?.annuel ?? true });
   const etoiles = choixNote(item?.note);
+  let choisie = item?.lego || null;   // boîte Lego choisie dans le catalogue
+  const infos = el("div", { className: "infos-lego" }), trouvees = el("div", { className: "trouvees" });
+  if (rub.source === "lego") {
+    chercheurLego(titre, trouvees, (b) => { choisie = b; infosLego(infos, b); });
+    if (choisie) infosLego(infos, choisie);
+    titre.placeholder = lego.actif ? "Nom en anglais, ou numéro de la boîte" : "Nom de la boîte";
+    titre.autocomplete = "off";
+  }
   let etat = item ? etatDe(rub, item) : etatChoisi || 0;
   // Pour une note, le titre est facultatif si le texte est rempli.
   if (t === "notes") titre.required = false;
   ouvrirFiche(item ? "Modifier" : "Ajouter", [
-    lTitre,
+    lTitre, rub.source === "lego" && trouvees, rub.source === "lego" && infos,
     t === "dates" && lDate,
     t === "dates" && el("label", { className: "bascule" }, "Revient chaque année", annuel),
     t === "collection" && el("div", { className: "groupe" }, "Où ça en est", choix("puces", etatsDe(rub).map((e, i) => [i, e]), etat, (e) => { etat = e; })),
@@ -207,10 +263,34 @@ function ficheElement(rub, item) {
     if (t === "dates") Object.assign(v, { date: date.value, annuel: annuel.checked });
     if (t === "avis") v.note = etoiles.note;
     if (t === "collection") v.etat = etat;
+    if (choisie) v.lego = choisie;
     if (!v.titre && !v.texte) { toast("Écris quelque chose d'abord."); return false; }
     ecrire(item ? store.modifier(moi.uid, item.id, v) : store.ajouter(moi.uid, { ...v, rub: rub.id, cree: Date.now() }));
   });
 }
+
+// Photos jointes à une demande : 3 au plus, réduites pour tenir dans la fiche. boite.photos = la liste.
+function champPhotos(depart = []) {
+  const boite = el("div", { className: "groupe" }), rangee = el("div", { className: "photos" });
+  const fichier = el("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+  boite.photos = [...depart];
+  const dessiner = () => rangee.replaceChildren(...boite.photos.map((src, i) => {
+    const x = bouton("✕", () => { boite.photos.splice(i, 1); dessiner(); });
+    x.ariaLabel = `Retirer la photo ${i + 1}`;
+    return el("span", {}, el("img", { src, alt: `Photo ${i + 1}` }), x);
+  }), ...(boite.photos.length < 3 ? [bouton("Ajouter une photo", () => fichier.click())] : []));
+  fichier.addEventListener("change", async () => {
+    const l = [...fichier.files].slice(0, 3 - boite.photos.length);
+    if (fichier.files.length > l.length) toast("Trois photos au maximum.");
+    fichier.value = "";
+    for (const f of l) try { boite.photos.push(await dessin.photoReduite(f)); } catch { toast("Cette image ne s'ouvre pas."); }
+    dessiner();
+  });
+  dessiner();
+  boite.append("Photos d'exemple (3 au plus)", rangee, fichier);
+  return boite;
+}
+const PUBLIC = "Ta demande et ses photos peuvent être lues sans mot de passe, contrairement au reste de l'app : ne mets rien de privé, ni photo de quelqu'un.";
 
 function ficheRubrique(rub) {
   let type = rub?.type || "notes";
@@ -218,16 +298,24 @@ function ficheRubrique(rub) {
   const [lEmoji, emoji] = champ("Emoji", { value: rub?.emoji || "⭐", maxLength: 12, required: true });
   const [lEtats, etats] = champ("Les étapes, séparées par des virgules", { value: rub ? etatsDe(rub).join(", ") : "J'en rêve, Je l'ai", maxLength: 200 });
   lEtats.hidden = type !== "collection";
+  // « Autre chose » : la rubrique est demandée à Claude et reste en construction en attendant.
+  const [lVoulu, voulu] = champ("Explique ce que tu veux y ranger et y faire", { rows: 5, maxLength: 4000, placeholder: "Un carnet de recettes avec la photo du plat et le temps de cuisson…" }, "textarea");
+  const photos = champPhotos();
+  const demande = el("div", { className: "bloc-demande", hidden: true }, lVoulu, photos, el("p", { className: "sous", textContent: PUBLIC }));
   const n = rub ? elements.filter((e) => e.rub === rub.id).length : 0;
   ouvrirFiche(rub ? "Modifier la rubrique" : "Nouvelle rubrique", [
     el("div", { className: "nom-emoji" }, lEmoji, lNom),
     choix("emojis", EMOJIS.map((e) => [e, e]), emoji.value, (e) => { emoji.value = e; }),
     // Le genre ne change plus après la création : les éléments déjà rangés n'auraient plus les bons champs.
-    !rub && el("div", { className: "groupe" }, "On y range quoi ?", choix("types", Object.entries(TYPES), type, (t) => { type = t; lEtats.hidden = t !== "collection"; }, ([, t]) => [t.nom, el("small", { textContent: t.aide })])),
-    lEtats,
+    !rub && el("div", { className: "groupe" }, "On y range quoi ?", choix("types", [...Object.entries(TYPES), ["chantier", { nom: "Autre chose", aide: "Décris ta rubrique, on la construit pour toi" }]], type, (t) => {
+      type = t; demande.hidden = t !== "chantier"; lEtats.hidden = t !== "collection";
+      if (t === "chantier") demande.scrollIntoView({ block: "nearest" });
+    }, ([, t]) => [t.nom, el("small", { textContent: t.aide })])),
+    lEtats, !rub && demande,
     actions(rub ? "Enregistrer" : "Créer"),
-    rub && bouton("Supprimer la rubrique", () => confirmer(`Supprimer « ${rub.nom} » ?`, n ? `Ce qu'elle contient (${pluriel(n, "élément")}) sera effacé pour de bon.` : "Elle est vide.", "Supprimer", () => {
+    rub && bouton("Supprimer la rubrique", () => confirmer(`Supprimer « ${rub.nom} » ?`, n ? `Ce qu'elle contient (${pluriel(n, "élément")}) sera effacé pour de bon.` : rub.type === "chantier" ? "La demande sera retirée aussi." : "Elle est vide.", "Supprimer", () => {
       for (const e of elements.filter((x) => x.rub === rub.id)) ecrire((rub.type === "dessins" ? store.supprimerDessin : store.supprimer)(moi.uid, e.id));
+      for (const d of demandes.filter((x) => x.rubrique === rub.id)) ecrire(store.supprimerDemande(d.id));
       regler({ rubriques: reglages.rubriques.filter((r) => r.id !== rub.id) });
     }), "discret danger"),
   ], () => {
@@ -235,8 +323,13 @@ function ficheRubrique(rub) {
     if (!v.nom || !v.emoji) { toast("Il faut un nom et un emoji."); return false; }
     if (type === "collection") v.etats = etats.value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 6);
     if (rub) return regler({ rubriques: reglages.rubriques.map((r) => (r.id === rub.id ? { ...r, ...v } : r)) });
-    const id = "r" + Date.now().toString(36);
-    regler({ rubriques: [...reglages.rubriques, { id, ...v, type }] });
+    const id = "r" + Date.now().toString(36), t = TYPES[type];
+    if (type === "chantier") {
+      if (!voulu.value.trim()) { toast("Explique ce que tu veux dans cette rubrique."); return false; }
+      ecrire(store.envoyerDemande({ titre: "Nouvelle rubrique : " + v.nom, texte: voulu.value.trim(), photos: photos.photos, rubrique: id, cree: Date.now() }));
+    }
+    if (t?.source) Object.assign(v, { source: t.source, etats: t.etats.split(", ") });
+    regler({ rubriques: [...reglages.rubriques, { id, ...v, type: t?.base || type }] });
     aller(id);
   });
 }
@@ -244,13 +337,18 @@ function ficheRubrique(rub) {
 function ficheDemande(d) {
   const [lTitre, titre] = champ("Ton idée en quelques mots", { value: d?.titre || "", maxLength: 120, required: true, placeholder: "Un suivi de mes lectures" });
   const [lTexte, texte] = champ("Explique comme tu veux", { value: d?.texte || "", rows: 6, maxLength: 4000, placeholder: "À quoi ça sert, où tu le verrais, à quoi ça ressemble…" }, "textarea");
+  const photos = champPhotos(d?.photos);
   ouvrirFiche(d ? "Modifier ta demande" : "Nouvelle demande", [
-    lTitre, lTexte,
-    el("p", { className: "sous", textContent: "N'écris rien de privé ici : contrairement au reste de l'app, les demandes peuvent être lues sans mot de passe." }),
+    lTitre, lTexte, photos,
+    el("p", { className: "sous", textContent: PUBLIC }),
     actions(d ? "Enregistrer" : "Envoyer"),
-    d && bouton("Retirer cette demande", () => { ecrire(store.supprimerDemande(d.id)); $("#fiche").close(); }, "discret danger"),
+    d && bouton("Retirer cette demande", () => {
+      ecrire(store.supprimerDemande(d.id)); $("#fiche").close();
+      if (d.rubrique) regler({ rubriques: reglages.rubriques.filter((r) => r.id !== d.rubrique || r.type !== "chantier") });
+    }, "discret danger"),
+    d?.rubrique && el("p", { className: "sous", textContent: "La retirer enlève aussi la rubrique en construction." }),
   ], () => {
-    const v = { titre: titre.value.trim(), texte: texte.value.trim() };
+    const v = { titre: titre.value.trim(), texte: texte.value.trim(), photos: photos.photos };
     if (!v.titre) { toast("Donne un titre à ton idée."); return false; }
     ecrire(d ? store.modifierDemande(d.id, v) : store.envoyerDemande({ ...v, cree: Date.now() }));
     if (!d) toast("C'est noté !");
@@ -278,7 +376,8 @@ function carte(rub, item) {
     coche.ariaLabel = (item.fait ? "Décocher " : "Cocher ") + item.titre;
     return el("div", { className: "carte ligne" + (item.fait ? " faite" : "") }, coche, bouton(item.titre, ouvrir, "titre"));
   }
-  const c = el("button", { type: "button", className: "carte", onclick: ouvrir });
+  const c = el("button", { type: "button", className: "carte" + (item.lego ? " boite" : ""), onclick: ouvrir });
+  if (item.lego) c.append(vignette(item.lego.image, "🧱"));
   if (item.titre) c.append(el("b", { textContent: item.titre }));
   if (rub.type === "dates") {
     const n = joursAvant(item);
@@ -287,11 +386,17 @@ function carte(rub, item) {
   }
   if (rub.type === "collection") c.append(el("span", { className: "etat", textContent: etatsDe(rub)[etatDe(rub, item)] }));
   if (rub.type === "avis") c.append(item.note ? el("span", { className: "etoiles", textContent: "★".repeat(item.note) + "☆".repeat(5 - item.note), ariaLabel: `${item.note} sur 5` }) : el("span", { className: "sous", textContent: "À essayer" }));
+  if (item.lego) c.append(el("span", { className: "sous", textContent: detailBoite(item.lego) }));
   if (item.texte) c.append(el("span", { className: "sous", textContent: item.texte }));
   return c;
 }
 function corpsRubrique(rub) {
   const l = elements.filter((e) => e.rub === rub.id);
+  if (rub.type === "chantier") {
+    const d = demandes.find((x) => x.rubrique === rub.id);
+    return [el("div", { className: "panneau" }, el("span", { className: "emoji", textContent: "🚧" }), el("h2", { textContent: "En cours de construction" }), el("p", { textContent: "Ta demande est envoyée. La rubrique s'ouvrira ici toute seule quand elle sera prête." })),
+      d && el("button", { type: "button", className: "carte", onclick: () => ficheDemande(d) }, el("b", { textContent: "Ta demande" }), el("span", { className: "sous", textContent: d.texte }), d.photos?.length && el("span", { className: "photos" }, d.photos.map((src) => el("img", { src, alt: "" }))))].filter(Boolean);
+  }
   if (rub.type === "f1") return COURSES.map((c) => {
     const n = joursCourse(c), a = avisCourse(rub, c);
     return el("button", { type: "button", className: "carte date" + (n < 0 && !a ? " passee" : "") + (c === prochaineCourse() ? " depart" : ""), onclick: () => ficheCourse(rub, c) },
@@ -327,6 +432,7 @@ function pageAccueil() {
   const resume = (r) => {
     const l = elements.filter((e) => e.rub === r.id);
     if (r.type === "f1") return `${COURSES.filter((c) => joursCourse(c) >= 0).length} courses à venir`;
+    if (r.type === "chantier") return "bientôt prête";
     if (!l.length) return "vide";
     if (r.type !== "liste") return pluriel(l.length, "élément");
     const reste = l.filter((e) => !e.fait).length;
@@ -340,6 +446,7 @@ function pageAccueil() {
       rubs.map((r, i) => {
         const t = el("button", { type: "button", className: "tuile", onclick: () => aller(r.id) },
           el("span", { className: "emoji", textContent: r.emoji }), el("b", { textContent: r.nom }), el("span", { className: "sous", textContent: resume(r) }));
+        if (r.type === "chantier") { t.classList.add("chantier"); t.append(el("span", { className: "ruban", textContent: "En construction", ariaHidden: "true" })); }
         t.style.setProperty("--dose", [46, 24, 24, 46][i % 4] + "%");
         return t;
       }),
@@ -353,7 +460,7 @@ function pageDemandes() {
     bouton("Demander quelque chose", () => ficheDemande(), "principal"),
     el("h2", { textContent: "En attente" }),
     erreurDemandes ? el("p", { className: "sous", textContent: "Les demandes ne se chargent pas pour l'instant." })
-      : l.length ? l.map((d) => el("button", { type: "button", className: "carte", onclick: () => ficheDemande(d) }, el("b", { textContent: d.titre }), d.texte && el("span", { className: "sous", textContent: d.texte })))
+      : l.length ? l.map((d) => el("button", { type: "button", className: "carte", onclick: () => ficheDemande(d) }, el("b", { textContent: d.titre }), d.texte && el("span", { className: "sous", textContent: d.texte }), d.photos?.length && el("span", { className: "photos" }, d.photos.map((src) => el("img", { src, alt: "" })))))
       : el("p", { className: "sous", textContent: "Rien en attente. Une nouvelle rubrique, un autre look, un bouton qui manque : tout se demande." }),
     el("h2", { textContent: "Déjà fait" }),
     NOUVEAUTES.map((n) => el("div", { className: "carte" }, el("b", { textContent: n.titre }), el("span", { className: "sous", textContent: n.texte }))),
@@ -426,9 +533,9 @@ function afficher() {
   else { haut = titre(reglages.nom, reglages.phrase || dateLongue(new Date())); corps = pageAccueil(); }
   $("#haut").replaceChildren(...haut);
   $("#page").replaceChildren(...corps.filter(Boolean));
-  $("#plus").hidden = !rub || rub.type === "f1";
+  $("#plus").hidden = !rub || ["f1", "chantier"].includes(rub.type);
   $("#plus").onclick = () => ficheElement(rub);
-  $("#barre").replaceChildren(...[["accueil", "🏠", "Accueil"], ["demandes", "💬", "Demandes"], ["style", "🎨", "Style"]].map(([p, e, nom]) => {
+  $("#barre").replaceChildren(...[["demandes", "💬", "Demandes"], ["accueil", "🏠", "Accueil"], ["style", "🎨", "Style"]].map(([p, e, nom]) => {
     const actif = page === p || (p === "accueil" && !!rub);
     const b = el("button", { type: "button", className: actif ? "actif" : "", onclick: () => aller(p) }, el("span", { textContent: e }), nom);
     if (actif) b.ariaCurrent = "page";
@@ -516,6 +623,8 @@ store.surConnexion((u) => {
       if (!premier && texte === recu) return;
       recu = texte;
       reglages = { ...DEPART, ...d };
+      // Une rubrique demandée et maintenant construite remplace sa tuile « en construction ».
+      reglages.rubriques = reglages.rubriques.map((x) => (x.type === "chantier" && CONSTRUITES[x.id] ? { ...x, ...CONSTRUITES[x.id] } : x));
       appliquerStyle();
       montrer("app");
       if (premier && (!reglages.cadeauOuvert || new URLSearchParams(location.search).has("cadeau"))) montrerCadeau();

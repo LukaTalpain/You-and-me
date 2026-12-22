@@ -2,7 +2,7 @@
 // Augmenter le numéro à chaque changement d'un fichier de la liste.
 const CACHE = "lucie-v1";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.0";
-const FICHIERS = ["./", "index.html", "style.css", "app.js", "store.js", "nouveautes.js", "f1.js", "dessin.js", "../firebase-config.js",
+const FICHIERS = ["./", "index.html", "style.css", "app.js", "store.js", "nouveautes.js", "f1.js", "dessin.js", "lego.js", "../firebase-config.js",
   "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "installer.html", "../installer.js",
   `${SDK}/firebase-app.js`, `${SDK}/firebase-auth.js`, `${SDK}/firebase-firestore.js`];
 
