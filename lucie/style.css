@@ -209,3 +209,6 @@ a.bouton { display: grid; place-items: center; min-height: 44px; padding: 12px 1
 .panneau { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 28px 20px; border: 12px solid; border-image: repeating-linear-gradient(-45deg, #ffc400 0 13px, #1d1a10 13px 26px) 12; background: #ffe48a; color: #1d1a10; }
 .panneau .emoji { font-size: 48px; line-height: 1.1; }
 #page .panneau h2 { margin: 0; }
+
+.refus { display: grid; gap: 12px; max-width: 340px; margin: 20px auto; }
+.refus .code { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
