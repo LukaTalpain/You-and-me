@@ -129,7 +129,7 @@ html[data-t=nuit] {
 .gros-coeur:active { transform: scale(.94); }
 .gros-coeur:disabled { opacity: .85; }
 @keyframes bat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.07); } 30% { transform: scale(1); } 45% { transform: scale(1.04); } }
-.gros-coeur.fait { width: min(46vw, 170px); animation: none; font-size: 16px; filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--accent) 25%, transparent)); }
+.gros-coeur.fait { background: none; width: min(46vw, 170px); animation: none; font-size: 16px; filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--accent) 25%, transparent)); }
 /* Compteur de « je t'aime » */
 .compteur { max-width: 420px; display: grid; gap: 10px; text-align: center; margin-top: 6px; }
 .titre-compteur { font-weight: 800; font-size: 15px; }
