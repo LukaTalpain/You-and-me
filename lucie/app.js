@@ -645,13 +645,6 @@ store.surConnexion((u) => {
 // Les jours restants changent à minuit : on redessine au retour sur l'app.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && reglages) rafraichir(); });
 
-// Hors ligne + mises à jour : nouvelle version reçue = rechargement, sauf pendant une saisie.
-if ("serviceWorker" in navigator) {
-  const dejaLa = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js");
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!dejaLa) return;
-    if ($("#fiche").open) $("#fiche").addEventListener("close", () => setTimeout(() => location.reload(), 500), { once: true });
-    else location.reload();
-  });
-}
+// Hors ligne. Pas de rechargement quand sw.js change : il va toujours chercher les fichiers sur le réseau d'abord,
+// donc la page qui vient de s'ouvrir est déjà la dernière version.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
