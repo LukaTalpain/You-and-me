@@ -369,6 +369,7 @@ function allerA(cle, titre) {
 }
 
 function afficher(animer = false) {
+  if (!ouverte && membresRecus && coeur.pret()) ouvrir();
   const r = RUBRIQUES[onglet];
   $("#titre").textContent = r ? r.titre : "Nous deux";
   const profil = $("#btn-profil");
@@ -1131,7 +1132,18 @@ function montrer(id) {
   for (const x of ["chargement", "connexion", "app"]) $("#" + x).hidden = x !== id;
 }
 
+// L'app ne s'affiche qu'une fois l'écran d'accueil complet (prénoms, thème, « je t'aime » du jour) :
+// sinon on la voyait vide, puis se remplir. Au pire (réseau lent), elle s'affiche après 3 secondes.
+let ouverte = false, membresRecus = false, minuteurOuverture = null;
+function ouvrir() {
+  clearTimeout(minuteurOuverture);
+  ouverte = true;
+  montrer("app");
+}
+
 function demarrer(utilisateur) {
+  clearTimeout(minuteurOuverture);
+  ouverte = membresRecus = false;
   ecoutes.forEach((stop) => stop());
   ecoutes = []; donnees = {}; membres = {}; themes = {}; recherche = {}; sagasOuvertes = new Set();
   coeur.arreter(); repas.arreter(); position.arreter(); onglet = "coeur";
@@ -1139,6 +1151,8 @@ function demarrer(utilisateur) {
   moi = utilisateur;
   fiche.close();
   if (!moi) return montrer("connexion");
+  montrer("chargement");
+  minuteurOuverture = setTimeout(ouvrir, 3000);
   const erreur = (e) => toast(e.code === "permission-denied"
     ? "Accès refusé : vérifie les UID dans les règles Firestore." : "Erreur : " + e.code);
   const erreurCadeaux = (e) => toast(e.code === "permission-denied"
@@ -1159,18 +1173,18 @@ function demarrer(utilisateur) {
       afficher(premier && colDe(onglet) === col);
     }, col === "jeux" ? erreurJeux : erreur));
   ecoutes.push(store.ecouter("membres", (l) => {
+    membresRecus = true;
     membres = Object.fromEntries(l.filter((m) => m.nom).map((m) => [m.id, m.nom]));
     themes = Object.fromEntries(l.filter((m) => m.theme).map((m) => [m.id, m.theme]));
     if (themes[moi.uid]) localStorage.setItem("nous2-mon-theme", themes[moi.uid]);
     afficher();
-  }, erreur));
+  }, (e) => { membresRecus = true; afficher(); erreur(e); }));
   coeur.suivreJour();
   repas.suivre();
   position.suivre();
   position.auDemarrage();
   ecoutes.push(store.ecouterDoc("reglages", "categories", (d) => { listeCategories = Array.isArray(d.liste) ? d.liste : null; afficher(); redessinerCategories?.(); }, () => {}));
   chargerVisites();
-  montrer("app");
   afficher();
 }
 
@@ -1248,14 +1262,10 @@ $("#connexion").onsubmit = async (e) => {
 };
 
 if (store.configuree) store.surConnexion(demarrer);
-else $("#chargement").textContent = "Firebase n'est pas encore configuré : remplis firebase-config.js (voir README).";
+else $("#chargement p").textContent = "Firebase n'est pas encore configuré : remplis firebase-config.js (voir README).";
 
 if ("serviceWorker" in navigator) {
-  // Quand une nouvelle version de l'app arrive, on recharge une fois pour l'afficher tout de suite.
-  const avait = !!navigator.serviceWorker.controller;
-  let recharge = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (avait && !recharge) { recharge = true; location.reload(); }
-  });
+  // Pas de rechargement quand sw.js change : il va toujours chercher les fichiers sur le réseau d'abord,
+  // donc la page qui vient de s'ouvrir est déjà la dernière version.
   navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
 }
