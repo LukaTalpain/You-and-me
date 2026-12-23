@@ -33,7 +33,14 @@ input, textarea, select { width: 100%; padding: 12px 14px; border: 2px solid tra
 input:focus, textarea:focus { border-color: var(--accent); }
 label, .groupe { display: grid; gap: 4px; color: var(--doux); font-size: 13px; font-weight: 600; }
 label input, label textarea, label select { color: var(--texte); font-size: 16px; font-weight: 400; }
-#chargement { padding: 40px; text-align: center; color: var(--doux); }
+
+/* Écran de chargement : même fond et même logo que l'écran d'ouverture du téléphone. Le texte ne vient que si c'est long. */
+#chargement { position: fixed; inset: 0; background: var(--fond); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; color: var(--doux); }
+#chargement img { width: 112px; height: 112px; border-radius: 30px; animation: respire 1.6s ease-in-out infinite; }
+#chargement p { animation: arrive .4s 2.5s both; }
+@keyframes respire { 50% { transform: scale(1.06); } }
+@keyframes arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #chargement img { animation: none; } }
 
 /* Écran de connexion */
 #connexion { max-width: 360px; margin: 0 auto; padding: calc(12vh + env(safe-area-inset-top)) 24px 24px; display: grid; gap: 14px; }

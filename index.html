@@ -12,10 +12,28 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="icon" href="icon-192.png">
+  <!-- Le dernier thème utilisé, tout de suite : l'écran de chargement ne change pas de couleur en route. -->
+  <script>try { document.documentElement.dataset.t = localStorage.getItem("nous2-theme") || "rose"; } catch {}</script>
   <link rel="stylesheet" href="style.css">
+  <!-- Tous les fichiers sont demandés en même temps, au lieu d'attendre l'un pour demander l'autre. -->
+  <link rel="modulepreload" href="app.js">
+  <link rel="modulepreload" href="store.js">
+  <link rel="modulepreload" href="firebase-config.js">
+  <link rel="modulepreload" href="cadeaux.js">
+  <link rel="modulepreload" href="tmdb.js">
+  <link rel="modulepreload" href="rawg.js">
+  <link rel="modulepreload" href="coeur.js">
+  <link rel="modulepreload" href="repas.js">
+  <link rel="modulepreload" href="position.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js">
 </head>
 <body>
-  <p id="chargement">Chargement…</p>
+  <div id="chargement" role="status">
+    <img src="icon-192.png" alt="">
+    <p>Chargement…</p>
+  </div>
 
   <form id="connexion" hidden>
     <img class="logo" src="icon-192.png" alt="">

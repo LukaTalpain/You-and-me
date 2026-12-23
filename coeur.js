@@ -32,19 +32,24 @@ const heure = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit"
 
 let c = null;              // outils fournis par app.js
 let jour = null, aujourdhui = {}, stopJour = null;
+let recuJour = false, recuTout = false;   // premières données arrivées (ou refusées)
+export const pret = () => recuJour && recuTout;
 let tousLesJours = [], stopTout = null;   // tout l'historique, pour le compteur
 export const init = (outils) => { c = outils; };
 
 // Écoute le document du jour, et se ré-abonne quand minuit passe.
 export function suivreJour() {
-  if (!stopTout) stopTout = store.ecouter("jetaime", (l) => { tousLesJours = l; c.rafraichir(); }, () => {});
+  if (!stopTout) stopTout = store.ecouter("jetaime", (l) => { tousLesJours = l; recuTout = true; c.rafraichir(); }, () => { recuTout = true; c.rafraichir(); });
   const j = jourParis();
   if (j === jour && stopJour) return;
   stopJour?.();
   jour = j; aujourdhui = {};
-  stopJour = store.ecouterJour(jour, (d) => { aujourdhui = d; c.rafraichir(); }, (e) => c.toast("Je t'aime : " + (e.code === "permission-denied" ? "il faut publier les nouvelles règles Firestore." : e.code)));
+  stopJour = store.ecouterJour(jour, (d) => { aujourdhui = d; recuJour = true; c.rafraichir(); }, (e) => {
+    recuJour = true; c.rafraichir();
+    c.toast("Je t'aime : " + (e.code === "permission-denied" ? "il faut publier les nouvelles règles Firestore." : e.code));
+  });
 }
-export function arreter() { stopJour?.(); stopTout?.(); stopJour = stopTout = null; jour = null; aujourdhui = {}; tousLesJours = []; }
+export function arreter() { stopJour?.(); stopTout?.(); stopJour = stopTout = null; jour = null; aujourdhui = {}; tousLesJours = []; recuJour = recuTout = false; }
 setInterval(() => { if (c?.moi()) suivreJour(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && c?.moi()) suivreJour(); });
 
