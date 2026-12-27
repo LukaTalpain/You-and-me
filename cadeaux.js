@@ -1,6 +1,7 @@
 // Onglet Cadeaux : des personnes, et pour chacune une liste d'idées.
 // Collections Firestore : "personnes" et "idees" (voir firestore.rules).
 import * as store from "./store.js";
+import { deplacable, enDeplacement, recadrer } from "./gestes.js";
 
 let c = null;            // outils fournis par app.js (el, avatar, ouvrirFeuille…)
 let personnes = [];
@@ -76,12 +77,26 @@ function trier(l) {
 }
 
 // ---------- Tableaux (comme Pinterest) ----------
-// Gardés dans la personne : tableaux = [{ id, nom, parent }] ; chaque idée a un champ tableau (id ou "").
+// Gardés dans la personne : tableaux = [{ id, nom, parent, ordre }] ; chaque idée a un champ tableau (id ou "").
 const tableauxDe = (p) => p.tableaux || [];
 const existe = (p, id) => !!id && tableauxDe(p).some((t) => t.id === id);
 const tableauDe = (p, i) => (existe(p, i.tableau) ? i.tableau : null);   // tableau supprimé = remis dans « toutes »
 const parentDe = (p, t) => (existe(p, t.parent) ? t.parent : null);
-const sousTableaux = (p, id) => tableauxDe(p).filter((t) => parentDe(p, t) === id).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+const sousTableaux = (p, id) => tableauxDe(p).filter((t) => parentDe(p, t) === id)
+  .sort((a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || a.nom.localeCompare(b.nom, "fr"));   // rangés à la main, sinon A → Z
+// Enregistre le nouvel ordre après un déplacement. visibles : les ids affichés, dans le nouvel ordre
+// (dans « Achetées » les tableaux vides sont cachés : ils gardent leur place).
+function rangerTableaux(idPersonne, parent, visibles) {
+  const p = personnes.find((x) => x.id === idPersonne);
+  if (!p) return;
+  const avant = sousTableaux(p, parent).map((t) => t.id);
+  const suite = visibles.filter((id) => avant.includes(id));
+  const apres = avant.map((id) => (suite.includes(id) ? null : id));
+  for (const id of suite) apres[apres.indexOf(null)] = id;
+  if (apres.join() === avant.join()) return;
+  p.tableaux = tableauxDe(p).map((t) => (apres.includes(t.id) ? { ...t, ordre: apres.indexOf(t.id) } : t));
+  c.ecrire(store.modifier("personnes", p.id, { tableaux: p.tableaux }));
+}
 const descendants = (p, id) => [id, ...sousTableaux(p, id).flatMap((t) => descendants(p, t.id))];
 const nomComplet = (p, t) => { const par = tableauxDe(p).find((x) => x.id === parentDe(p, t)); return par ? nomComplet(p, par) + " › " + t.nom : t.nom; };
 // Liste à plat dans l'ordre (parent puis ses sous-tableaux), pour le menu de la fiche.
@@ -89,6 +104,7 @@ const tousEnOrdre = (p, id = null) => sousTableaux(p, id).flatMap((t) => [t, ...
 
 // ---------- Affichage ----------
 export function afficher(liste, animer) {
+  if (enDeplacement()) return;   // un tableau est sous le doigt : on redessine quand il est lâché
   const { el } = c;
   liste.classList.toggle("anim", animer);
   const p = personneOuverte();
@@ -131,19 +147,33 @@ export function afficher(liste, animer) {
   }
 
   // Tableaux (et sous-tableaux) de ce niveau.
-  const cartesT = sousTableaux(p, tableau).map((t) => {
+  const lesT = sousTableaux(p, tableau).map((t) => {
     const dedans = deLaVue.filter((i) => descendants(p, t.id).includes(tableauDe(p, i)));
     const n = sousTableaux(p, t.id).length;
     const photos = dedans.flatMap((i) => i.photos || []).slice(0, 3);
     const couv = el("div", { className: "couverture" + (photos.length > 1 ? " mosaique" : "") },
-      ...(photos.length ? photos.map((src) => el("img", { src, alt: "", loading: "lazy" })) : [el("span", { textContent: "📌" })]));
-    return { vide: !dedans.length && !n, carte: el("button", { type: "button", className: "carte tableau", onclick: () => { tableau = t.id; scrollTo(0, 0); c.rafraichir(true); } },
+      ...(photos.length ? photos.map((src) => el("img", { src, alt: "", loading: "lazy", draggable: false })) : [el("span", { textContent: "📌" })]));
+    return { id: t.id, vide: !dedans.length && !n, carte: el("button", { type: "button", className: "carte tableau", onclick: () => { tableau = t.id; scrollTo(0, 0); c.rafraichir(true); } },
       couv, el("b", { textContent: t.nom }),
       el("span", { className: "sous", textContent: [`${dedans.length} idée${dedans.length > 1 ? "s" : ""}`, n ? `${n} sous-tableau${n > 1 ? "x" : ""}` : ""].filter(Boolean).join(" · ") })) };
-  }).filter((x) => !(vue === 2) || !x.vide).map((x) => x.carte);
+  }).filter((x) => !(vue === 2) || !x.vide);
+  const cartesT = lesT.map((x) => x.carte);
   if (!(vue === 2) && !tableau) cartesT.push(el("button", { type: "button", className: "carte tableau ajout", onclick: () => ficheTableau(p, null) },
     el("span", { textContent: "＋" }), el("b", { textContent: tableau ? "Sous-tableau" : "Nouveau tableau" }), el("span", { className: "sous", textContent: "bijoux, vêtements…" })));
-  const blocT = cartesT.length && !aPlat ? [el("div", { className: "grille-tableaux" }, ...cartesT)] : [];
+  const blocT = [];
+  if (cartesT.length && !aPlat) {
+    const grilleT = el("div", { className: "grille-tableaux" }, ...cartesT);
+    blocT.push(grilleT);
+    // Rester appuyé sur un tableau pour le ranger avant ou après un autre.
+    if (lesT.length > 1) {
+      const niveau = tableau;
+      deplacable(grilleT, lesT.map((x) => x.carte), (ordre) => {
+        if (ordre) rangerTableaux(p.id, niveau, ordre.map((k) => lesT.find((x) => x.carte === k).id));
+        c.rafraichir();
+      });
+      blocT.push(el("p", { className: "sous astuce-tableaux", textContent: "Reste appuyé sur un tableau pour le déplacer." }));
+    }
+  }
 
   // Un seul bouton « Filtre » : le tri, et « Tout voir » (même les idées rangées dans les tableaux).
   const resume = [TRIS.find(([k]) => k === tri)?.[1], toutVoir ? "tout voir" : ""].filter(Boolean).join(" · ");
@@ -230,7 +260,16 @@ function ficheRanger(i, p) {
 function carteIdee(i, p) {
   const { el } = c;
   const carte = el("div", { className: "carte idee" + (i.achete ? " achetee" : ""), role: "button", tabIndex: 0, onclick: () => ficheIdee(i) },
-    el("span", { className: "emoji", textContent: i.emoji || "🎁" }),
+    el("div", { className: "gauche" },
+      el("span", { className: "emoji", textContent: i.emoji || "🎁" }),
+      // Case « acheté » sous l'emoji : un toucher et l'idée passe dans « Achetées » (ou en revient).
+      el("button", { type: "button", className: "case-achat" + (i.achete ? " on" : ""), role: "checkbox", ariaChecked: String(!!i.achete), ariaLabel: "Déjà acheté : " + i.titre,
+        onclick: (e) => {
+          e.stopPropagation();
+          c.ecrire(store.modifier("idees", i.id, { achete: i.achete ? null : c.moi().uid }));
+          if (i.achete) c.toast("Remis dans les idées");
+          else c.toast("Acheté ! Rangé dans « Achetées » 🛍️", () => { vue = 2; c.rafraichir(true); });
+        } }, c.dessin(c.COCHE), el("small", { textContent: "Acheté" }))),
     el("b", { textContent: i.titre }),
     el("span", { className: "coin" }, el("span", { className: "prix", textContent: euros(i.prix) || (i.budget ? BUDGETS[i.budget - 1] : "") }),
       // Étoile « coup de cœur » à cocher / décocher.
@@ -399,6 +438,22 @@ function ficheIdee(i, pers) {
   // Plus il y a de photos, plus chacune est réduite, pour que l'idée tienne dans 1 Mo.
   let photos = [...(i?.photos || [])];
   let enCours = 0;
+  const entieres = new Map();   // photo recadrée → photo d'avant : tant que la fiche est ouverte, on peut recommencer
+  const aideCoupe = el("p", { className: "aide-coupe", hidden: true, textContent: `Photo recadrée ✂️ Touche « ${i ? "Enregistrer" : "Ajouter"} » en bas pour la garder comme ça.` });
+  const couper = async (n) => {
+    const entiere = entieres.get(photos[n]) || photos[n];
+    let coupee;
+    try { coupee = await recadrer(el, entiere); } catch { return c.toast("Impossible d'ouvrir cette photo."); }
+    if (!coupee || coupee === photos[n]) return;
+    enCours++; dessinerP();
+    try {
+      const limite = Math.min(250000, BUDGET_PHOTOS / Math.max(photos.length, 3));
+      if (coupee.length > limite) coupee = await compresser(coupee, limite);
+      entieres.set(coupee, entiere);
+      photos[n] = coupee;
+      aideCoupe.hidden = false;
+    } finally { enCours--; dessinerP(); }
+  };
   const vignettes = el("div", { className: "photos-fiche" });
   const fichier = el("input", { type: "file", accept: "image/*", multiple: true, className: "cache-fichier", tabIndex: -1 });
   fichier.onchange = async () => {
@@ -418,14 +473,15 @@ function ficheIdee(i, pers) {
   const dessinerP = () => {
     vignettes.replaceChildren(...photos.map((src, n) => el("div", { className: "photo" },
       el("img", { src, alt: "", onclick: () => c.agrandir({ photo: src, titre: titre.value }) }),
-      el("button", { type: "button", className: "retirer", ariaLabel: "Retirer la photo", textContent: "✕", onclick: () => { photos.splice(n, 1); dessinerP(); } }))));
+      el("button", { type: "button", className: "retirer", ariaLabel: "Retirer la photo", textContent: "✕", onclick: () => { photos.splice(n, 1); dessinerP(); } }),
+      el("button", { type: "button", className: "recadrer", disabled: !!enCours, textContent: "✂️ Recadrer", onclick: () => couper(n) }))));
     if (enCours) vignettes.append(el("div", { className: "ajout-photo" }, "⏳", el("small", { textContent: "Réduction…" })));
     else if (photos.length < MAX_PHOTOS) vignettes.append(el("button", { type: "button", className: "ajout-photo", onclick: () => fichier.click() }, "📷", el("small", { textContent: "Ajouter" })));
     nbPhotos.textContent = `${photos.length} / ${MAX_PHOTOS}`;
   };
   const nbPhotos = el("small", {});
   dessinerP();
-  const blocPhotos = el("div", { className: "groupe" }, el("span", {}, "Photos (pour montrer exactement ce que tu veux) ", nbPhotos), vignettes, fichier);
+  const blocPhotos = el("div", { className: "groupe" }, el("span", {}, "Photos (pour montrer exactement ce que tu veux) ", nbPhotos), vignettes, aideCoupe, fichier);
 
   const secret = interrupteur("🔒 Garder secret", "Visible seulement par toi", i?.secret);
   const achete = interrupteur("🛍️ Déjà acheté", "Passe dans « Achetées »", !!i?.achete);

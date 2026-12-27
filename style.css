@@ -173,7 +173,8 @@ html[data-t=nuit] {
 .filtres.deux { grid-template-columns: 1fr 1fr; width: 100%; margin: 4px 0; }
 .filtres.deux::before { width: calc((100% - 6px) / 2); }
 .idee { display: grid; grid-template-columns: 44px 1fr auto; gap: 2px 12px; cursor: pointer; }
-.idee .emoji { grid-row: span 2; width: 44px; height: 44px; border-radius: 14px; background: var(--haut); display: grid; place-items: center; font-size: 24px; }
+.idee .gauche { grid-row: 1 / span 5; display: grid; justify-items: center; align-content: start; gap: 4px; }
+.idee .emoji { width: 44px; height: 44px; border-radius: 14px; background: var(--haut); display: grid; place-items: center; font-size: 24px; }
 .idee b { font-size: 16px; line-height: 1.25; }
 .idee .prix { font-weight: 800; white-space: nowrap; }
 .idee .meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--doux); }
@@ -551,3 +552,36 @@ dialog.grand[open] > div { animation: zoom .3s cubic-bezier(.2, .9, .3, 1.2); }
 .bouton-auto { display: grid; gap: 2px; color: var(--texte); }
 .bouton-auto small { color: var(--doux); font-size: 13px; }
 .texte-copie { font: 12px/1.35 ui-monospace, monospace; word-break: break-all; }
+
+/* Cadeaux : case « acheté » sous l'emoji */
+.case-achat { display: grid; justify-items: center; gap: 2px; width: 44px; padding: 4px 0; background: none; border-radius: 12px; color: var(--doux); }
+.case-achat > span { width: 26px; height: 26px; border-radius: 9px; border: 2px solid var(--bord); display: grid; place-items: center; }
+.case-achat svg { opacity: 0; }
+.case-achat.on > span { background: #34a56b; border-color: transparent; }
+.case-achat.on svg { opacity: 1; }
+.case-achat small { font-size: 11px; font-weight: 700; }
+
+/* Cadeaux : déplacer un tableau en restant appuyé dessus (pas de menu ni de sélection de texte sur iPhone) */
+.grille-tableaux { position: relative; }
+.tableau { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tableau img { pointer-events: none; }
+.tableau.en-main { z-index: 5; box-shadow: 0 0 0 2px var(--accent), 0 16px 34px #0004; transition: none; }
+.astuce-tableaux { text-align: center; font-size: 12px; margin-top: -4px; }
+
+/* Recadrer une photo */
+.photos-fiche .photo { display: grid; gap: 4px; }
+.recadrer { padding: 6px 0; font-size: 11px; border-radius: 10px; color: var(--accent); white-space: nowrap; }
+dialog.recadrage { margin: auto; width: calc(100% - 24px); max-width: 460px; }
+.recadrage > div { background: var(--carte); border-radius: 26px; padding: 18px; display: grid; gap: 12px; text-align: center; }
+.zone-recadrage { position: relative; justify-self: center; overflow: hidden; border-radius: 6px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.zone-recadrage img { display: block; max-width: 100%; max-height: 58dvh; pointer-events: none; }
+.cadre { position: absolute; outline: 2px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 9999px #000a; cursor: move; }
+.coin-cadre { position: absolute; width: 32px; height: 32px; border: 0 solid var(--accent); }
+.coin-cadre.hg { left: 0; top: 0; border-width: 5px 0 0 5px; cursor: nwse-resize; }
+.coin-cadre.hd { right: 0; top: 0; border-width: 5px 5px 0 0; cursor: nesw-resize; }
+.coin-cadre.bg { left: 0; bottom: 0; border-width: 0 0 5px 5px; cursor: nesw-resize; }
+.coin-cadre.bd { right: 0; bottom: 0; border-width: 0 5px 5px 0; cursor: nwse-resize; }
+
+/* Réalisateur, sous l'affiche en grand */
+.realisateur { font-weight: 700; color: var(--accent); }
+.aide-coupe { color: var(--accent); font-size: 13px; font-weight: 600; }
