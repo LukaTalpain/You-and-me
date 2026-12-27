@@ -124,6 +124,19 @@ export async function details(tmdbType, tmdbId) {
   };
 }
 
+// Qui a réalisé le film (ou créé la série) : « Denis Villeneuve », « Lana Wachowski et Lilly Wachowski », ou "".
+// Gardé en mémoire : la même affiche n'est demandée qu'une fois par ouverture de l'app.
+const realisateurs = new Map();
+export function realisateur(tmdbType, tmdbId) {
+  const cle = tmdbType + tmdbId;
+  if (!realisateurs.has(cle)) realisateurs.set(cle, (async () => {
+    const gens = tmdbType === "tv" ? (await appel("tv/" + tmdbId)).created_by
+      : (await appel(`movie/${tmdbId}/credits`)).crew?.filter((x) => x.job === "Director");
+    return [...new Set((gens || []).map((x) => x.name))].slice(0, 3).join(", ").replace(/, ([^,]*)$/, " et $1");
+  })().catch((e) => { realisateurs.delete(cle); throw e; }));
+  return realisateurs.get(cle);
+}
+
 // Tous les films d'une saga TMDB (pour montrer ceux qui manquent).
 export async function filmsDeLaSaga(id) {
   const d = await appel("collection/" + id);

@@ -699,6 +699,14 @@ function agrandir(item) {
     if (src) corps.push(el("img", { className: "grande-image", src, alt: item.titre || "" }));
   }
   if (item.titre) corps.push(el("h3", { textContent: item.titre }));
+  // Le réalisateur, juste sous l'affiche (idée de Chloé).
+  if (item.tmdbId && tmdb.actif) {
+    const par = el("p", { className: "realisateur", textContent: "🎬 …" });
+    corps.push(par);
+    tmdb.realisateur(item.tmdbType, item.tmdbId)
+      .then((nom) => { if (nom) par.textContent = (item.tmdbType === "tv" ? "🎬 Série créée par " : "🎬 Réalisé par ") + nom; else par.remove(); })
+      .catch(() => par.remove());
+  }
   const sous = [item.annee, item.tmdbType ? (item.tmdbType === "tv" ? "Série" : "Film") : ""].filter(Boolean).join(" · ");
   if (sous) corps.push(el("p", { className: "sous", textContent: sous }));
   if (item.rawgId) {
@@ -882,6 +890,7 @@ function ouvrirFiche(cle, item) {
           if (!resultats.length) return clearInterval(chrono), message(`Pas trouvé sur ${source}. Tu peux l'ajouter quand même avec ce titre.`);
           clearInterval(chrono);
           const infos = (f) => (pourJeux ? [f.annee, f.plateformes.slice(0, 3).join(", ")] : [f.annee, f.genre, ...(f.genres || []).slice(0, 2)]).filter(Boolean).join(" · ");
+          const lignes = new Map(resultats.map((f) => [f, el("small", { textContent: infos(f) })]));
           liste.replaceChildren(...resultats.map((f) => el("button", { type: "button", className: "suggestion" + (pourJeux ? " jeu" : ""), onclick: () => {
             choixTmdb = f;
             titre.value = tmdb.nettoyer(f.titre);
@@ -894,7 +903,10 @@ function ouvrirFiche(cle, item) {
             // Toucher l'affiche l'agrandit (pour bien choisir le bon), toucher le reste choisit.
             f.poster ? el("img", { src: f.poster, alt: "Agrandir l'affiche", loading: "lazy", onclick: (e) => { e.stopPropagation(); e.preventDefault(); agrandir(f); } })
               : el("span", { className: "sans-affiche", textContent: pourJeux ? "🎮" : "🎬" }),
-            el("span", {}, el("b", { textContent: f.titre }), el("small", { textContent: infos(f) })))));
+            el("span", {}, el("b", { textContent: f.titre }), lignes.get(f)))));
+          // Le réalisateur s'ajoute à côté du genre dès que TMDB répond, sans ralentir la recherche.
+          if (!pourJeux) for (const f of resultats) tmdb.realisateur(f.tmdbType, f.tmdbId)
+            .then((nom) => { if (nom) lignes.get(f).textContent = infos(f) + " · de " + nom; }).catch(() => {});
           liste.hidden = false;
         } catch (e) {
           if (e.name !== "AbortError") message(navigator.onLine ? `${source} ne répond pas, réessaie dans un instant.` : "Pas de réseau : je ne peux pas chercher.");
@@ -1243,7 +1255,7 @@ position.init({ el, avatar, prenom, initiale, couleur, toast, ecrire, demander, 
 });
 
 cadeaux.init({
-  el, dessin, avatar, prenom, toast, ecrire, demander, ouvrirFeuille, fermerFiche, agrandir, DESSIN_CADEAU,
+  el, dessin, avatar, prenom, toast, ecrire, demander, ouvrirFeuille, fermerFiche, agrandir, DESSIN_CADEAU, COCHE,
   moi: () => moi,
   estNouveau: (i) => estNouveau("cadeaux", i),
   rafraichir: (animer) => afficher(animer),
